@@ -389,7 +389,18 @@ export const exportBaseSQL = ({
             sqlScript += `  ${quotedFieldName} ${quotedTypeName}`;
 
             // Add size for character types
-            if (
+            const hasMaxLength =
+                isDBMLFlow &&
+                targetDatabaseType === DatabaseType.SQL_SERVER &&
+                field.characterMaximumLength?.toLowerCase() === 'max' &&
+                dataTypeMap[targetDatabaseType].some(
+                    (type) =>
+                        type.name === typeName.toLowerCase() &&
+                        type.fieldAttributes?.hasCharMaxLengthOption
+                );
+            if (hasMaxLength) {
+                sqlScript += '(MAX)';
+            } else if (
                 field.characterMaximumLength &&
                 parseInt(field.characterMaximumLength) > 0 &&
                 field.type.name.toLowerCase() !== 'decimal'
