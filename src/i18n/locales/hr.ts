@@ -528,6 +528,10 @@ export const hr: LanguageTranslation = {
             add_relationship: 'Dodaj vezu',
             move_to_area: 'Premjesti u područje',
             no_area: 'Bez područja',
+            show_related: 'Prikaži povezane tablice',
+            hide_related: 'Sakrij povezane tablice',
+            focus_related: 'Prikaži samo ovu i povezane',
+            hide_table: 'Sakrij tablicu',
         },
 
         canvas: {

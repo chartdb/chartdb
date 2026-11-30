@@ -523,6 +523,10 @@ export const en = {
             add_relationship: 'Add Relationship',
             move_to_area: 'Move to Area',
             no_area: 'No Area',
+            show_related: 'Show Related Tables',
+            hide_related: 'Hide Related Tables',
+            focus_related: 'Show Only This and Related',
+            hide_table: 'Hide Table',
         },
 
         canvas: {

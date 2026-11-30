@@ -532,6 +532,10 @@ export const vi: LanguageTranslation = {
             add_relationship: 'Add Relationship', // TODO: Translate
             move_to_area: 'Di chuyển đến Khu vực',
             no_area: 'Không có Khu vực',
+            show_related: 'Hiển thị bảng liên quan',
+            hide_related: 'Ẩn bảng liên quan',
+            focus_related: 'Chỉ hiển thị bảng này và bảng liên quan',
+            hide_table: 'Ẩn bảng',
         },
 
         canvas: {

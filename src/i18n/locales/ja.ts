@@ -537,6 +537,10 @@ export const ja: LanguageTranslation = {
             add_relationship: 'Add Relationship', // TODO: Translate
             move_to_area: 'エリアに移動',
             no_area: 'エリアなし',
+            show_related: '関連テーブルを表示',
+            hide_related: '関連テーブルを非表示',
+            focus_related: 'このテーブルと関連テーブルのみ表示',
+            hide_table: 'テーブルを非表示',
         },
 
         canvas: {

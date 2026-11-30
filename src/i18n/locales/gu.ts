@@ -534,6 +534,10 @@ export const gu: LanguageTranslation = {
             add_relationship: 'Add Relationship', // TODO: Translate
             move_to_area: 'વિસ્તારમાં ખસેડો',
             no_area: 'કોઈ વિસ્તાર નહીં',
+            show_related: 'Show Related Tables', // TODO: Translate
+            hide_related: 'Hide Related Tables', // TODO: Translate
+            focus_related: 'Show Only This and Related', // TODO: Translate
+            hide_table: 'Hide Table', // TODO: Translate
         },
 
         canvas: {

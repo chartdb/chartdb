@@ -523,6 +523,10 @@ export const zh_CN: LanguageTranslation = {
             add_relationship: 'Add Relationship', // TODO: Translate
             move_to_area: '移动到区域',
             no_area: '无区域',
+            show_related: '显示关联表',
+            hide_related: '隐藏关联表',
+            focus_related: '仅显示此表及关联表',
+            hide_table: '隐藏表',
         },
 
         canvas: {

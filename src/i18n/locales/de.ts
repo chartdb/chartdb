@@ -536,6 +536,10 @@ export const de: LanguageTranslation = {
             add_relationship: 'Add Relationship', // TODO: Translate
             move_to_area: 'In Bereich verschieben',
             no_area: 'Kein Bereich',
+            show_related: 'Verknüpfte Tabellen anzeigen',
+            hide_related: 'Verknüpfte Tabellen ausblenden',
+            focus_related: 'Nur diese und verknüpfte anzeigen',
+            hide_table: 'Tabelle ausblenden',
         },
 
         canvas: {

@@ -522,6 +522,10 @@ export const tr: LanguageTranslation = {
             add_relationship: 'Add Relationship', // TODO: Translate
             move_to_area: 'Alana Taşı',
             no_area: 'Alan Yok',
+            show_related: 'İlişkili Tabloları Göster',
+            hide_related: 'İlişkili Tabloları Gizle',
+            focus_related: 'Yalnızca Bunu ve İlişkilileri Göster',
+            hide_table: 'Tabloyu Gizle',
         },
 
         canvas: {

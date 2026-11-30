@@ -531,6 +531,10 @@ export const fr: LanguageTranslation = {
             add_relationship: 'Ajouter une Relation',
             move_to_area: 'Déplacer vers une Zone',
             no_area: 'Aucune Zone',
+            show_related: 'Afficher les Tables Liées',
+            hide_related: 'Masquer les Tables Liées',
+            focus_related: 'Afficher Uniquement Celle-ci et les Liées',
+            hide_table: 'Masquer la Table',
         },
 
         canvas: {

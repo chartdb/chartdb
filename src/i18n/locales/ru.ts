@@ -532,6 +532,10 @@ export const ru: LanguageTranslation = {
             add_relationship: 'Добавить связь',
             move_to_area: 'Переместить в область',
             no_area: 'Без области',
+            show_related: 'Показать связанные таблицы',
+            hide_related: 'Скрыть связанные таблицы',
+            focus_related: 'Показать только эту и связанные',
+            hide_table: 'Скрыть таблицу',
         },
 
         canvas: {

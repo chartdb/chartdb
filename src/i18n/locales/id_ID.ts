@@ -534,6 +534,10 @@ export const id_ID: LanguageTranslation = {
             add_relationship: 'Add Relationship', // TODO: Translate
             move_to_area: 'Pindahkan ke Area',
             no_area: 'Tanpa Area',
+            show_related: 'Tampilkan Tabel Terkait',
+            hide_related: 'Sembunyikan Tabel Terkait',
+            focus_related: 'Tampilkan Hanya Ini dan yang Terkait',
+            hide_table: 'Sembunyikan Tabel',
         },
 
         canvas: {
