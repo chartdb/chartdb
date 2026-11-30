@@ -536,6 +536,10 @@ export const pt_BR: LanguageTranslation = {
             add_relationship: 'Add Relationship', // TODO: Translate
             move_to_area: 'Mover para Área',
             no_area: 'Sem Área',
+            show_related: 'Mostrar Tabelas Relacionadas',
+            hide_related: 'Ocultar Tabelas Relacionadas',
+            focus_related: 'Mostrar Apenas Esta e Relacionadas',
+            hide_table: 'Ocultar Tabela',
         },
 
         canvas: {

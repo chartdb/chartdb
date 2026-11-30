@@ -532,6 +532,10 @@ export const uk: LanguageTranslation = {
             add_relationship: 'Add Relationship', // TODO: Translate
             move_to_area: 'Перемістити в область',
             no_area: 'Без області',
+            show_related: 'Показати повʼязані таблиці',
+            hide_related: 'Приховати повʼязані таблиці',
+            focus_related: 'Показати лише цю та повʼязані',
+            hide_table: 'Приховати таблицю',
         },
 
         canvas: {

@@ -525,6 +525,10 @@ export const ar: LanguageTranslation = {
             add_relationship: 'Add Relationship', // TODO: Translate
             move_to_area: 'نقل إلى منطقة',
             no_area: 'بدون منطقة',
+            show_related: 'إظهار الجداول المرتبطة',
+            hide_related: 'إخفاء الجداول المرتبطة',
+            focus_related: 'إظهار هذا الجدول والمرتبطة به فقط',
+            hide_table: 'إخفاء الجدول',
         },
 
         canvas: {

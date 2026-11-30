@@ -530,6 +530,10 @@ export const ko_KR: LanguageTranslation = {
             add_relationship: 'Add Relationship', // TODO: Translate
             move_to_area: '영역으로 이동',
             no_area: '영역 없음',
+            show_related: '관련 테이블 표시',
+            hide_related: '관련 테이블 숨기기',
+            focus_related: '이 테이블과 관련 테이블만 표시',
+            hide_table: '테이블 숨기기',
         },
 
         canvas: {

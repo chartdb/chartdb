@@ -13,20 +13,33 @@ import { useChartDB } from '@/hooks/use-chartdb';
 import { useLayout } from '@/hooks/use-layout';
 import { cloneTable } from '@/lib/clone';
 import type { DBTable } from '@/lib/domain/db-table';
+import { calcTableHeight, MIN_TABLE_SIZE } from '@/lib/domain/db-table';
+import { filterTable } from '@/lib/domain/diagram-filter/filter';
+import { defaultSchemas } from '@/lib/data/default-schemas';
 import { arrangeTablesForArea } from '@/lib/utils/area-utils';
+import { findRelatedTables } from '@/lib/utils/related-tables';
 import {
     Check,
     Copy,
+    EyeOff,
+    Focus,
+    Network,
     Pencil,
     Plus,
     SquareArrowOutUpRight,
     Trash2,
+    Unlink,
     Workflow,
 } from 'lucide-react';
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCanvas } from '@/hooks/use-canvas';
+import { useDiagramFilter } from '@/context/diagram-filter-context/use-diagram-filter';
 import { useReactFlow, useStore } from '@xyflow/react';
+
+const RELATED_GAP_X = 120;
+const RELATED_GAP_Y = 40;
+const RELATED_MAX_PER_COLUMN = 8;
 
 export interface TableNodeContextMenuProps {
     table: DBTable;
@@ -45,7 +58,10 @@ export const TableNodeContextMenu: React.FC<
         relationships,
         updateArea,
         updateTablesState,
+        databaseType,
     } = useChartDB();
+    const { filter, addTablesToFilter, removeTablesFromFilter } =
+        useDiagramFilter();
     const { closeAllTablesInSidebar } = useLayout();
     const { t } = useTranslation();
     const { isMd: isDesktop } = useBreakpoint('md');
@@ -220,6 +236,145 @@ export const TableNodeContextMenu: React.FC<
         moveToArea,
     ]);
 
+    const isTableVisible = useCallback(
+        (t: DBTable) =>
+            filterTable({
+                table: { id: t.id, schema: t.schema },
+                filter,
+                options: { defaultSchema: defaultSchemas[databaseType] },
+            }),
+        [filter, databaseType]
+    );
+
+    // Places the given tables in columns left and right of the source tables.
+    const placeAroundSources = useCallback(
+        (sourceIds: string[], left: string[], right: string[]) => {
+            const nodes = getNodes();
+            const rects = sourceIds.map((id) => {
+                const node = nodes.find((n) => n.id === id);
+                const t = tables.find((tb) => tb.id === id);
+                return {
+                    x: node?.position.x ?? t?.x ?? 0,
+                    y: node?.position.y ?? t?.y ?? 0,
+                    width: node?.measured?.width ?? t?.width ?? MIN_TABLE_SIZE,
+                    height: node?.measured?.height ?? calcTableHeight(t),
+                };
+            });
+            const minX = Math.min(...rects.map((r) => r.x));
+            const maxX = Math.max(...rects.map((r) => r.x + r.width));
+            const minY = Math.min(...rects.map((r) => r.y));
+            const maxY = Math.max(...rects.map((r) => r.y + r.height));
+            const centerY = (minY + maxY) / 2;
+
+            const positions = new Map<string, { x: number; y: number }>();
+            const layoutSide = (ids: string[], direction: 1 | -1) => {
+                const sideTables = ids
+                    .map((id) => tables.find((tb) => tb.id === id))
+                    .filter((tb): tb is DBTable => !!tb)
+                    .sort((a, b) => a.name.localeCompare(b.name));
+                let columnX = direction === 1 ? maxX + RELATED_GAP_X : minX;
+                for (
+                    let i = 0;
+                    i < sideTables.length;
+                    i += RELATED_MAX_PER_COLUMN
+                ) {
+                    const column = sideTables.slice(
+                        i,
+                        i + RELATED_MAX_PER_COLUMN
+                    );
+                    const width = Math.max(
+                        ...column.map((tb) => tb.width ?? MIN_TABLE_SIZE)
+                    );
+                    const heights = column.map((tb) => calcTableHeight(tb));
+                    const total =
+                        heights.reduce((sum, h) => sum + h, 0) +
+                        RELATED_GAP_Y * (column.length - 1);
+                    if (direction === -1) columnX -= RELATED_GAP_X + width;
+                    let y = centerY - total / 2;
+                    column.forEach((tb, idx) => {
+                        positions.set(tb.id, { x: columnX, y });
+                        y += heights[idx] + RELATED_GAP_Y;
+                    });
+                    if (direction === 1) columnX += width + RELATED_GAP_X;
+                }
+            };
+            layoutSide(left, -1);
+            layoutSide(right, 1);
+
+            updateTablesState(
+                (currentTables) =>
+                    currentTables.map((t) => {
+                        const pos = positions.get(t.id);
+                        return pos ? { ...t, ...pos } : t;
+                    }),
+                { updateHistory: true }
+            );
+        },
+        [getNodes, tables, updateTablesState]
+    );
+
+    const showRelatedHandler = useCallback(() => {
+        const sourceIds = isMultiSelect ? selectedTableIds : [table.id];
+        const { sourceTableIds: left, targetTableIds: right } =
+            findRelatedTables(sourceIds, relationships);
+        const hidden = new Set(
+            tables.filter((t) => !isTableVisible(t)).map((t) => t.id)
+        );
+        const hiddenLeft = left.filter((id) => hidden.has(id));
+        const hiddenRight = right.filter((id) => hidden.has(id));
+        if (hiddenLeft.length + hiddenRight.length === 0) return;
+
+        placeAroundSources(sourceIds, hiddenLeft, hiddenRight);
+        addTablesToFilter({ tableIds: [...hiddenLeft, ...hiddenRight] });
+    }, [
+        isMultiSelect,
+        selectedTableIds,
+        table.id,
+        relationships,
+        tables,
+        isTableVisible,
+        placeAroundSources,
+        addTablesToFilter,
+    ]);
+
+    const focusRelatedHandler = useCallback(() => {
+        const sourceIds = isMultiSelect ? selectedTableIds : [table.id];
+        const { sourceTableIds: left, targetTableIds: right } =
+            findRelatedTables(sourceIds, relationships);
+        const keep = new Set([...sourceIds, ...left, ...right]);
+
+        placeAroundSources(sourceIds, left, right);
+        removeTablesFromFilter({ filterCallback: (t) => !keep.has(t.id) });
+        addTablesToFilter({ tableIds: [...keep] });
+    }, [
+        isMultiSelect,
+        selectedTableIds,
+        table.id,
+        relationships,
+        placeAroundSources,
+        removeTablesFromFilter,
+        addTablesToFilter,
+    ]);
+
+    const hideRelatedHandler = useCallback(() => {
+        const sourceIds = isMultiSelect ? selectedTableIds : [table.id];
+        const { sourceTableIds: left, targetTableIds: right } =
+            findRelatedTables(sourceIds, relationships);
+        removeTablesFromFilter({ tableIds: [...left, ...right] });
+    }, [
+        isMultiSelect,
+        selectedTableIds,
+        table.id,
+        relationships,
+        removeTablesFromFilter,
+    ]);
+
+    const hideTableHandler = useCallback(() => {
+        removeTablesFromFilter({
+            tableIds: isMultiSelect ? selectedTableIds : [table.id],
+        });
+    }, [isMultiSelect, selectedTableIds, table.id, removeTablesFromFilter]);
+
     if (!isDesktop || readonly) {
         return <>{children}</>;
     }
@@ -247,6 +402,35 @@ export const TableNodeContextMenu: React.FC<
                 >
                     <span>{t('table_node_context_menu.add_relationship')}</span>
                     <Workflow className="size-3.5" />
+                </ContextMenuItem>
+                <ContextMenuSeparator />
+                <ContextMenuItem
+                    onClick={showRelatedHandler}
+                    className="flex justify-between gap-3"
+                >
+                    <span>{t('table_node_context_menu.show_related')}</span>
+                    <Network className="size-3.5" />
+                </ContextMenuItem>
+                <ContextMenuItem
+                    onClick={focusRelatedHandler}
+                    className="flex justify-between gap-3"
+                >
+                    <span>{t('table_node_context_menu.focus_related')}</span>
+                    <Focus className="size-3.5" />
+                </ContextMenuItem>
+                <ContextMenuItem
+                    onClick={hideRelatedHandler}
+                    className="flex justify-between gap-3"
+                >
+                    <span>{t('table_node_context_menu.hide_related')}</span>
+                    <Unlink className="size-3.5" />
+                </ContextMenuItem>
+                <ContextMenuItem
+                    onClick={hideTableHandler}
+                    className="flex justify-between gap-3"
+                >
+                    <span>{t('table_node_context_menu.hide_table')}</span>
+                    <EyeOff className="size-3.5" />
                 </ContextMenuItem>
                 <ContextMenuSeparator />
                 <ContextMenuSub>

@@ -538,6 +538,10 @@ export const hi: LanguageTranslation = {
             add_relationship: 'Add Relationship', // TODO: Translate
             move_to_area: 'क्षेत्र में ले जाएं',
             no_area: 'कोई क्षेत्र नहीं',
+            show_related: 'संबंधित तालिकाएँ दिखाएँ',
+            hide_related: 'संबंधित तालिकाएँ छिपाएँ',
+            focus_related: 'केवल यह और संबंधित तालिकाएँ दिखाएँ',
+            hide_table: 'तालिका छिपाएँ',
         },
 
         canvas: {
