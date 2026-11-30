@@ -49,6 +49,29 @@ const diagramWith = (
 });
 
 describe('DBML export - open issues', () => {
+    // https://github.com/chartdb/chartdb/issues/1184
+    it('preserves MAX and numeric nvarchar lengths in SQL Server DBML', () => {
+        const nvarchar = { id: 'nvarchar', name: 'nvarchar' };
+        const result = generateDBMLFromDiagram(
+            diagramWith(DatabaseType.SQL_SERVER, [
+                field({
+                    name: 'description',
+                    type: nvarchar,
+                    characterMaximumLength: 'max',
+                }),
+                field({
+                    name: 'short_name',
+                    type: nvarchar,
+                    characterMaximumLength: '42',
+                }),
+            ])
+        );
+
+        expect(result.error).toBeUndefined();
+        expect(result.standardDbml).toMatch(/description"? nvarchar\(max\)/i);
+        expect(result.standardDbml).toMatch(/short_name"? nvarchar\(42\)/i);
+    });
+
     // https://github.com/chartdb/chartdb/issues/1127
     it('does not corrupt index names containing "default"', () => {
         const sql =
