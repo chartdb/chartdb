@@ -4,6 +4,7 @@ import { DatabaseType } from '@/lib/domain/database-type';
 import type { DBTable } from '@/lib/domain/db-table';
 import { dataTypeMap, type DataType } from '../data-types/data-types';
 import { generateCacheKey, getFromCache, setInCache } from './export-sql-cache';
+import { resolveLLMModelName } from './model';
 import { exportMSSQL } from './export-per-type/mssql';
 import { exportPostgreSQL } from './export-per-type/postgresql';
 import { exportSQLite } from './export-per-type/sqlite';
@@ -767,10 +768,9 @@ export const exportSQL = async (
 
     const apiKey = window?.env?.OPENAI_API_KEY ?? OPENAI_API_KEY;
     const baseUrl = window?.env?.OPENAI_API_ENDPOINT ?? OPENAI_API_ENDPOINT;
-    const modelName =
-        window?.env?.LLM_MODEL_NAME ??
-        LLM_MODEL_NAME ??
-        'gpt-4o-mini-2024-07-18';
+    const modelName = resolveLLMModelName(
+        window?.env?.LLM_MODEL_NAME ?? LLM_MODEL_NAME
+    );
 
     let config: { apiKey: string; baseUrl?: string };
 
