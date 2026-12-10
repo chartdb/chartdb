@@ -64,6 +64,26 @@ export const CanvasProvider = ({ children }: CanvasProviderProps) => {
 
     const [hoveringTableId, setHoveringTableId] = useState<string | null>(null);
 
+    const [hoveringFieldId, setHoveringFieldId] = useState<string | null>(null);
+
+    const [selectedFieldIds, setSelectedFieldIds] = useState<string[]>([]);
+
+    const toggleFieldSelection = useCallback((fieldId: string) => {
+        setSelectedFieldIds((prev) =>
+            prev.includes(fieldId)
+                ? prev.filter((id) => id !== fieldId)
+                : [...prev, fieldId]
+        );
+    }, []);
+
+    const clearFieldSelection = useCallback(() => {
+        setSelectedFieldIds((prev) => (prev.length ? [] : prev));
+    }, []);
+
+    useEffect(() => {
+        setSelectedFieldIds([]);
+    }, [diagramId]);
+
     const diagramIdActiveFilterRef = useRef<string>();
 
     useEffect(() => {
@@ -242,6 +262,11 @@ export const CanvasProvider = ({ children }: CanvasProviderProps) => {
                 endFloatingEdgeCreation: endFloatingEdgeCreation,
                 hoveringTableId,
                 setHoveringTableId,
+                hoveringFieldId,
+                setHoveringFieldId,
+                selectedFieldIds,
+                toggleFieldSelection,
+                clearFieldSelection,
                 showCreateRelationshipNode,
                 hideCreateRelationshipNode,
                 events,

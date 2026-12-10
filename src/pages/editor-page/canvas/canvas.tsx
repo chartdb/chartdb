@@ -321,6 +321,9 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
         tempFloatingEdge,
         endFloatingEdgeCreation,
         hoveringTableId,
+        hoveringFieldId,
+        selectedFieldIds,
+        clearFieldSelection,
         hideCreateRelationshipNode,
         closeRelationshipPopover,
         events: canvasEvents,
@@ -517,6 +520,32 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
     useEffect(() => {
         const selectedTableIdsSet = new Set(selectedTableIds);
         const selectedRelationshipIdsSet = new Set(selectedRelationshipIds);
+        const selectedFieldIdsSet = new Set(selectedFieldIds);
+
+        // A hovered field has priority over the table it belongs to: in that
+        // case only the relationships of the field should be highlighted.
+        const isFieldHovered = !!hoveringFieldId;
+        const activeFieldIds = new Set(selectedFieldIdsSet);
+        if (hoveringFieldId) {
+            activeFieldIds.add(hoveringFieldId);
+        }
+
+        const isRelationshipTouchingActiveField = (edge: EdgeType): boolean => {
+            if (edge.type !== 'relationship-edge') {
+                return false;
+            }
+
+            const relationship = (edge as RelationshipEdgeType).data
+                ?.relationship;
+            if (!relationship) {
+                return false;
+            }
+
+            return (
+                activeFieldIds.has(relationship.sourceFieldId) ||
+                activeFieldIds.has(relationship.targetFieldId)
+            );
+        };
 
         setEdges((prevEdges) => {
             // Check if any edge needs updating
@@ -528,7 +557,12 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                     const shouldBeHighlighted =
                         selectedRelationshipIdsSet.has(edge.id) ||
                         selectedTableIdsSet.has(edge.source) ||
-                        selectedTableIdsSet.has(edge.target);
+                        selectedTableIdsSet.has(edge.target) ||
+                        (!isFieldHovered &&
+                            hoveringTableId !== null &&
+                            (edge.source === hoveringTableId ||
+                                edge.target === hoveringTableId)) ||
+                        isRelationshipTouchingActiveField(edge);
 
                     const currentHighlighted =
                         (edge as Exclude<EdgeType, TempFloatingEdgeType>).data
@@ -581,7 +615,14 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
 
             return hasChanges ? newEdges : prevEdges;
         });
-    }, [selectedRelationshipIds, selectedTableIds, setEdges]);
+    }, [
+        selectedRelationshipIds,
+        selectedTableIds,
+        selectedFieldIds,
+        hoveringTableId,
+        hoveringFieldId,
+        setEdges,
+    ]);
 
     useEffect(() => {
         // Compute target edge counts per field (same logic as edge creation)
@@ -1643,6 +1684,9 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
             // Close relationship edit popover
             closeRelationshipPopover();
 
+            // Clear pinned field relationship highlights
+            clearFieldSelection();
+
             canvasEvents.emit({
                 action: 'pan_click',
                 data: {
@@ -1658,6 +1702,7 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
             endFloatingEdgeCreation,
             hideCreateRelationshipNode,
             closeRelationshipPopover,
+            clearFieldSelection,
         ]
     );
 

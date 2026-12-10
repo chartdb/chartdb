@@ -102,6 +102,7 @@ export const TableNode: React.FC<NodeProps<TableNodeType>> = React.memo(
             setHoveringTableId,
             showCreateRelationshipNode,
             tempFloatingEdge,
+            clearFieldSelection,
         } = useCanvas();
 
         // Get edit mode state directly from context
@@ -432,6 +433,16 @@ export const TableNode: React.FC<NodeProps<TableNodeType>> = React.memo(
                 <div
                     className={tableClassName}
                     onClick={(e) => {
+                        // Selecting a table resets field-specific highlights,
+                        // keeping the table click behavior unchanged.
+                        if (
+                            !(e.target as HTMLElement).closest(
+                                '.react-flow__handle'
+                            )
+                        ) {
+                            clearFieldSelection();
+                        }
+
                         if (e.detail === 2 && !readonly) {
                             e.stopPropagation();
                             enterEditTableMode();
