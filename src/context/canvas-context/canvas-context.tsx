@@ -69,6 +69,11 @@ export interface CanvasContext {
     endFloatingEdgeCreation: () => void;
     hoveringTableId: string | null;
     setHoveringTableId: React.Dispatch<React.SetStateAction<string | null>>;
+    hoveringFieldId: string | null;
+    setHoveringFieldId: React.Dispatch<React.SetStateAction<string | null>>;
+    selectedFieldIds: string[];
+    toggleFieldSelection: (fieldId: string) => void;
+    clearFieldSelection: () => void;
     showCreateRelationshipNode: (params: {
         sourceTableId: string;
         targetTableId: string;
@@ -97,6 +102,11 @@ export const canvasContext = createContext<CanvasContext>({
     endFloatingEdgeCreation: emptyFn,
     hoveringTableId: null,
     setHoveringTableId: emptyFn,
+    hoveringFieldId: null,
+    setHoveringFieldId: emptyFn,
+    selectedFieldIds: [],
+    toggleFieldSelection: emptyFn,
+    clearFieldSelection: emptyFn,
     showCreateRelationshipNode: emptyFn,
     hideCreateRelationshipNode: emptyFn,
     events: new EventEmitter(),

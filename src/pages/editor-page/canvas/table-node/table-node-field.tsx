@@ -324,7 +324,11 @@ export const TableNodeField: React.FC<TableNodeFieldProps> = React.memo(
         const { showFieldAttributes } = useLocalConfig();
 
         const { closeAllTablesInSidebar } = useLayout();
-        const { setEditTableModeTable } = useCanvas();
+        const {
+            setEditTableModeTable,
+            setHoveringFieldId,
+            toggleFieldSelection,
+        } = useCanvas();
         const openEditTableOnField = useCallback(() => {
             if (readonly) {
                 return;
@@ -343,10 +347,57 @@ export const TableNodeField: React.FC<TableNodeFieldProps> = React.memo(
             readonly,
         ]);
 
+        const handleFieldClick = useCallback(
+            (event: React.MouseEvent) => {
+                // Clicks on connection handles should keep their own behavior
+                if (
+                    (event.target as HTMLElement).closest('.react-flow__handle')
+                ) {
+                    return;
+                }
+
+                // Prevent the table node from being selected when a field is
+                // clicked: only this field's relationship should be highlighted.
+                event.stopPropagation();
+
+                if (event.detail > 1) {
+                    return;
+                }
+
+                toggleFieldSelection(field.id);
+            },
+            [field.id, toggleFieldSelection]
+        );
+
+        const handleFieldMouseEnter = useCallback(() => {
+            setHoveringFieldId(field.id);
+        }, [field.id, setHoveringFieldId]);
+
+        const handleFieldMouseLeave = useCallback(
+            (event: React.MouseEvent) => {
+                // Moving between fields of the same table: the next field
+                // takes over the highlight, so avoid a flash of table-level
+                // highlighting in between.
+                const nextTarget = event.relatedTarget as HTMLElement | null;
+                if (nextTarget?.closest?.('[data-field-row]')) {
+                    return;
+                }
+
+                setHoveringFieldId((current) =>
+                    current === field.id ? null : current
+                );
+            },
+            [field.id, setHoveringFieldId]
+        );
+
         return (
             <div
+                onClick={handleFieldClick}
+                onMouseEnter={handleFieldMouseEnter}
+                onMouseLeave={handleFieldMouseLeave}
+                data-field-row
                 className={cn(
-                    'group relative flex h-8 items-center justify-between gap-1 border-t px-3 text-sm last:rounded-b-[6px] hover:bg-slate-100 dark:hover:bg-slate-800',
+                    'group relative flex h-8 cursor-pointer items-center justify-between gap-1 border-t px-3 text-sm last:rounded-b-[6px] hover:bg-slate-100 dark:hover:bg-slate-800',
                     'transition-all duration-200 ease-in-out',
                     {
                         'bg-pink-100 dark:bg-pink-900':
