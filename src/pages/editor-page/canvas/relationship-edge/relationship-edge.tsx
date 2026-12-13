@@ -232,16 +232,28 @@ export const RelationshipEdge: React.FC<EdgeProps<RelationshipEdgeType>> =
             );
 
             const sourceWidth = sourceNode?.measured.width ?? 0;
+            const sourceNodeX = sourceNode?.internals.positionAbsolute.x;
             const sourceLeftX =
-                sourceHandle === 'left'
-                    ? sourceX + 3
-                    : sourceX - sourceWidth - 10;
+                sourceNodeX !== undefined
+                    ? sourceNodeX
+                    : sourceHandle === 'left'
+                      ? sourceX + 3
+                      : sourceX - sourceWidth - 10;
             const sourceRightX =
-                sourceHandle === 'left' ? sourceX + sourceWidth + 9 : sourceX;
+                sourceNodeX !== undefined
+                    ? sourceNodeX + sourceWidth
+                    : sourceHandle === 'left'
+                      ? sourceX + sourceWidth + 9
+                      : sourceX;
 
             const targetWidth = targetNode?.measured.width ?? 0;
-            const targetLeftX = targetX - 1;
-            const targetRightX = targetX + targetWidth + 10;
+            const targetNodeX = targetNode?.internals.positionAbsolute.x;
+            const targetLeftX =
+                targetNodeX !== undefined ? targetNodeX : targetX - 1;
+            const targetRightX =
+                targetNodeX !== undefined
+                    ? targetNodeX + targetWidth
+                    : targetX + targetWidth + 10;
 
             const { sourceSide, targetSide } = useMemo(() => {
                 const distances = {
