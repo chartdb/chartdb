@@ -24,6 +24,7 @@ import { gu, guMetadata } from './locales/gu';
 import { vi, viMetadata } from './locales/vi';
 import { ar, arMetadata } from './locales/ar';
 import { hr, hrMetadata } from './locales/hr';
+import { sv, svMetadata } from './locales/sv';
 
 export const languages: LanguageMetadata[] = [
     enMetadata,
@@ -34,6 +35,7 @@ export const languages: LanguageMetadata[] = [
     ruMetadata,
     trMetadata,
     hrMetadata,
+    svMetadata,
     pt_BRMetadata,
     hiMetadata,
     jaMetadata,
@@ -73,6 +75,7 @@ const resources = {
     vi,
     ar,
     hr,
+    sv,
 };
 
 i18n.use(LanguageDetector)
