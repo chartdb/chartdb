@@ -52,7 +52,8 @@ function parsePostgresDefault(field: DBField): string {
             defaultValue.includes('to_jsonb'))
     ) {
         // Remove any enclosing quotes and return the function call as is
-        return defaultValue.replace(/^'(.*)'$/, '$1').replace(/''/, "'");
+        const quoted = defaultValue.match(/^'(.*)'$/s);
+        return quoted ? quoted[1].replace(/''/g, "'") : defaultValue;
     }
 
     // Handle nextval sequences for PostgreSQL

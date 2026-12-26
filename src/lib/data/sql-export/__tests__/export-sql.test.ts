@@ -586,4 +586,43 @@ ALTER TABLE "public"."user_profiles" ADD CONSTRAINT "fk_user_profiles_user_id_us
             );
         });
     });
+
+    describe('PostgreSQL JSON function defaults', () => {
+        const exportJsonDefault = (defaultValue: string) =>
+            exportPostgreSQL({
+                diagram: createDiagram({
+                    databaseType: DatabaseType.POSTGRESQL,
+                    tables: [
+                        createTable({
+                            name: 'settings',
+                            fields: [
+                                createField({
+                                    name: 'data',
+                                    type: { id: 'jsonb', name: 'jsonb' },
+                                    default: defaultValue,
+                                }),
+                            ],
+                        }),
+                    ],
+                }),
+            });
+
+        it('should unescape every doubled quote of a quoted JSON function default', () => {
+            const sql = exportJsonDefault(
+                "'jsonb_build_object(''a'', 1, ''b'', 2)'"
+            );
+
+            expect(sql).toContain(
+                `"data" jsonb DEFAULT jsonb_build_object('a', 1, 'b', 2)`
+            );
+        });
+
+        it('should keep empty string arguments of an unquoted JSON function default', () => {
+            const sql = exportJsonDefault("jsonb_build_object('a', '')");
+
+            expect(sql).toContain(
+                `"data" jsonb DEFAULT jsonb_build_object('a', '')`
+            );
+        });
+    });
 });
