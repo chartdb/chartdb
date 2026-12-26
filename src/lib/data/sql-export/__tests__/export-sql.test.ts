@@ -198,6 +198,30 @@ describe('SQL Export Tests', () => {
         });
     });
 
+    describe('SQL Server string defaults', () => {
+        it('should escape single quotes in plain string defaults', () => {
+            const sql = exportMSSQL({
+                diagram: createDiagram({
+                    databaseType: DatabaseType.SQL_SERVER,
+                    tables: [
+                        createTable({
+                            name: 'people',
+                            fields: [
+                                createField({
+                                    name: 'last_name',
+                                    type: { id: 'nvarchar', name: 'nvarchar' },
+                                    default: "O'Brien",
+                                }),
+                            ],
+                        }),
+                    ],
+                }),
+            });
+
+            expect(sql).toContain("[last_name] nvarchar DEFAULT 'O''Brien'");
+        });
+    });
+
     describe('Unique Constraint Index Export', () => {
         it('should not generate CREATE UNIQUE INDEX for single-column unique fields in PostgreSQL', () => {
             const fieldId = testId();
