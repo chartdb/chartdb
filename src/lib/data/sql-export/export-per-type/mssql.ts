@@ -70,7 +70,7 @@ function parseMSSQLDefault(field: DBField): string {
         return defaultValue;
     }
 
-    return `'${defaultValue}'`;
+    return `'${defaultValue.replace(/'/g, "''")}'`;
 }
 
 export function exportMSSQL({
