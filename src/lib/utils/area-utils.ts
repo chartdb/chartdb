@@ -11,10 +11,19 @@ import {
 /**
  * Check if a table is inside an area based on their positions and dimensions
  */
-export const isTableInsideArea = (table: DBTable, area: Area): boolean => {
+export const isTableInsideArea = (
+    table: DBTable,
+    area: Area,
+    relationships?: DBRelationship[],
+    forkRelationships = false
+): boolean => {
     // Get table dimensions (assuming default width if not specified)
     const tableWidth = table.width ?? MIN_TABLE_SIZE;
-    const tableHeight = calcTableHeight(table);
+    const tableHeight = calcTableHeight(
+        table,
+        relationships,
+        forkRelationships
+    );
 
     // Check if table's top-left corner is inside the area
     const tableLeft = table.x;
@@ -41,7 +50,9 @@ export const isTableInsideArea = (table: DBTable, area: Area): boolean => {
  */
 export const findContainingArea = (
     table: DBTable,
-    areas: Area[]
+    areas: Area[],
+    relationships?: DBRelationship[],
+    forkRelationships = false
 ): Area | null => {
     // Sort areas by order (if available) to prioritize top-most areas
     const sortedAreas = [...areas].sort(
@@ -49,7 +60,7 @@ export const findContainingArea = (
     );
 
     for (const area of sortedAreas) {
-        if (isTableInsideArea(table, area)) {
+        if (isTableInsideArea(table, area, relationships, forkRelationships)) {
             return area;
         }
     }
@@ -62,10 +73,17 @@ export const findContainingArea = (
  */
 export const updateTablesParentAreas = (
     tables: DBTable[],
-    areas: Area[]
+    areas: Area[],
+    relationships?: DBRelationship[],
+    forkRelationships = false
 ): DBTable[] => {
     return tables.map((table) => {
-        const containingArea = findContainingArea(table, areas);
+        const containingArea = findContainingArea(
+            table,
+            areas,
+            relationships,
+            forkRelationships
+        );
         const newParentAreaId = containingArea?.id || null;
 
         // Only update if parentAreaId has changed
@@ -100,7 +118,8 @@ const AREA_HEADER_HEIGHT = 50;
 export const arrangeTablesForArea = (
     tablesToArrange: DBTable[],
     relationships: DBRelationship[],
-    areaRect: { x: number; y: number; width: number; height: number }
+    areaRect: { x: number; y: number; width: number; height: number },
+    forkRelationships = false
 ): {
     positions: { id: string; x: number; y: number }[];
     requiredWidth: number;
@@ -121,7 +140,14 @@ export const arrangeTablesForArea = (
         (rel) => ids.has(rel.sourceTableId) && ids.has(rel.targetTableId)
     );
 
-    adjustTablePositionsWithoutAreas(cloned, areaRels, 'all');
+    adjustTablePositionsWithoutAreas(
+        cloned,
+        areaRels,
+        'all',
+        [],
+        relationships,
+        forkRelationships
+    );
 
     // Calculate bounding box
     let minX = Infinity;
@@ -129,7 +155,11 @@ export const arrangeTablesForArea = (
     let maxX = -Infinity;
     let maxY = -Infinity;
     cloned.forEach((t) => {
-        const { width, height } = getTableDimensions(t);
+        const { width, height } = getTableDimensions(
+            t,
+            relationships,
+            forkRelationships
+        );
         minX = Math.min(minX, t.x);
         minY = Math.min(minY, t.y);
         maxX = Math.max(maxX, t.x + width);

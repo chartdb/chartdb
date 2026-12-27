@@ -32,6 +32,8 @@ import {
     MID_TABLE_SIZE,
     MIN_TABLE_SIZE,
     TABLE_MINIMIZED_FIELDS,
+    TABLE_FIELD_HEIGHT,
+    getTableFieldRowHeight,
     type DBTable,
 } from '@/lib/domain/db-table';
 import { TableNodeField } from './table-node-field';
@@ -53,6 +55,7 @@ import { useDiff } from '@/context/diff-context/use-diff';
 import { TableNodeStatus } from './table-node-status/table-node-status';
 import { TableEditMode } from './table-edit-mode/table-edit-mode';
 import { useCanvas } from '@/hooks/use-canvas';
+import { useLocalConfig } from '@/hooks/use-local-config';
 
 export const TABLE_RELATIONSHIP_SOURCE_HANDLE_ID_PREFIX = 'table_rel_source_';
 export const TABLE_RELATIONSHIP_TARGET_HANDLE_ID_PREFIX = 'table_rel_target_';
@@ -67,6 +70,8 @@ export type TableNodeType = Node<
         isRelationshipCreatingTarget?: boolean;
         // Map of fieldId -> number of edges targeting that field (for handle creation)
         targetEdgeCounts?: Record<string, number>;
+        // Map of fieldId -> total source + target connections (for row heights)
+        fieldConnectionCounts?: Record<string, number>;
     },
     'table'
 >;
@@ -83,10 +88,10 @@ export const TableNode: React.FC<NodeProps<TableNodeType>> = React.memo(
             hasHighlightedCustomType,
             highlightTable,
             isRelationshipCreatingTarget,
-            targetEdgeCounts,
         },
     }) => {
         const { updateTable, relationships, readonly } = useChartDB();
+        const { forkRelationships } = useLocalConfig();
         const edges = useStore((store) => store.edges) as EdgeType[];
         const {
             openTableFromSidebar,
@@ -281,6 +286,33 @@ export const TableNode: React.FC<NodeProps<TableNodeType>> = React.memo(
             return fieldIds;
         }, [relationships]);
 
+        const fieldTargetEdgeCounts = useMemo(() => {
+            const counts: Record<string, number> = {};
+            relationships.forEach((rel) => {
+                if (rel.targetTableId !== table.id) {
+                    return;
+                }
+                counts[rel.targetFieldId] =
+                    (counts[rel.targetFieldId] ?? 0) + 1;
+            });
+            return counts;
+        }, [relationships, table.id]);
+
+        const fieldConnectionCounts = useMemo(() => {
+            const counts: Record<string, number> = {};
+            relationships.forEach((rel) => {
+                if (rel.targetTableId === table.id) {
+                    counts[rel.targetFieldId] =
+                        (counts[rel.targetFieldId] ?? 0) + 1;
+                }
+                if (rel.sourceTableId === table.id) {
+                    counts[rel.sourceFieldId] =
+                        (counts[rel.sourceFieldId] ?? 0) + 1;
+                }
+            });
+            return counts;
+        }, [relationships, table.id]);
+
         const visibleFields = useMemo(() => {
             // If in edit mode, use the initial field count to keep consistent height
             const fieldsToConsider =
@@ -334,6 +366,21 @@ export const TableNode: React.FC<NodeProps<TableNodeType>> = React.memo(
             editTableMode,
             editModeInitialFieldCount,
         ]);
+
+        const fieldsContainerMaxHeight = useMemo(
+            () =>
+                forkRelationships
+                    ? visibleFields.reduce(
+                          (height, field) =>
+                              height +
+                              getTableFieldRowHeight(
+                                  fieldConnectionCounts[field.id]
+                              ),
+                          0
+                      )
+                    : visibleFields.length * TABLE_FIELD_HEIGHT,
+            [visibleFields, fieldConnectionCounts, forkRelationships]
+        );
 
         const isPartOfCreatingRelationship = useMemo(
             () =>
@@ -609,9 +656,7 @@ export const TableNode: React.FC<NodeProps<TableNodeType>> = React.memo(
                     <div
                         className="transition-[max-height] duration-200 ease-in-out"
                         style={{
-                            maxHeight: expanded
-                                ? `${(editTableMode && editModeInitialFieldCount !== null ? editModeInitialFieldCount : fields.length) * 2}rem` // h-8 per field
-                                : `${TABLE_MINIMIZED_FIELDS * 2}rem`, // h-8 per field
+                            maxHeight: `${fieldsContainerMaxHeight}px`,
                         }}
                     >
                         {visibleFields.map((field: DBField) => (
@@ -623,7 +668,12 @@ export const TableNode: React.FC<NodeProps<TableNodeType>> = React.memo(
                                 highlighted={highlightedFieldIds.has(field.id)}
                                 visible={true}
                                 isConnectable={!table.isView}
-                                targetEdgeCount={targetEdgeCounts?.[field.id]}
+                                targetEdgeCount={
+                                    fieldTargetEdgeCounts[field.id]
+                                }
+                                fieldConnectionCount={
+                                    fieldConnectionCounts[field.id]
+                                }
                             />
                         ))}
                     </div>

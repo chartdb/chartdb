@@ -52,7 +52,7 @@ export const CanvasContextMenu: React.FC<React.PropsWithChildren> = ({
         useDialog();
     const { screenToFlowPosition, getNodes } = useReactFlow();
     const { t } = useTranslation();
-    const { showDBViews } = useLocalConfig();
+    const { showDBViews, forkRelationships } = useLocalConfig();
     const { setEditTableModeTable, reorderTables } = useCanvas();
     const { showAlert } = useAlert();
 
@@ -228,7 +228,12 @@ export const CanvasContextMenu: React.FC<React.PropsWithChildren> = ({
             const allAreaTables = [...existingAreaTables, ...movingTables];
 
             const { positions, requiredWidth, requiredHeight } =
-                arrangeTablesForArea(allAreaTables, relationships, areaRect);
+                arrangeTablesForArea(
+                    allAreaTables,
+                    relationships,
+                    areaRect,
+                    forkRelationships
+                );
 
             if (
                 requiredWidth > areaRect.width ||
@@ -263,6 +268,7 @@ export const CanvasContextMenu: React.FC<React.PropsWithChildren> = ({
             relationships,
             areas,
             getNodes,
+            forkRelationships,
         ]
     );
 

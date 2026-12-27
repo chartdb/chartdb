@@ -43,6 +43,7 @@ export const zh_CN: LanguageTranslation = {
                 hide_dependencies: '隐藏依赖',
                 // TODO: Translate
                 show_minimap: 'Show Mini Map',
+                fork_relationship_edges: 'Fork Relationship Edges',
                 hide_minimap: 'Hide Mini Map',
             },
             backup: {

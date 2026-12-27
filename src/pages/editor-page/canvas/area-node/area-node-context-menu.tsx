@@ -12,6 +12,7 @@ import { arrangeTablesForArea } from '@/lib/utils/area-utils';
 import { LayoutGrid, Pencil, Trash2 } from 'lucide-react';
 import React, { useCallback } from 'react';
 import { useReactFlow } from '@xyflow/react';
+import { useLocalConfig } from '@/hooks/use-local-config';
 
 export interface AreaNodeContextMenuProps {
     area: Area;
@@ -31,6 +32,7 @@ export const AreaNodeContextMenu: React.FC<
     } = useChartDB();
     const { isMd: isDesktop } = useBreakpoint('md');
     const { getNodes } = useReactFlow();
+    const { forkRelationships } = useLocalConfig();
 
     const removeAreaHandler = useCallback(() => {
         removeArea(area.id);
@@ -52,7 +54,12 @@ export const AreaNodeContextMenu: React.FC<
         if (tablesInArea.length === 0) return;
 
         const { positions, requiredWidth, requiredHeight } =
-            arrangeTablesForArea(tablesInArea, relationships, areaRect);
+            arrangeTablesForArea(
+                tablesInArea,
+                relationships,
+                areaRect,
+                forkRelationships
+            );
 
         if (
             requiredWidth > areaRect.width ||
@@ -73,7 +80,15 @@ export const AreaNodeContextMenu: React.FC<
                 }),
             { updateHistory: true }
         );
-    }, [area, tables, relationships, updateTablesState, updateArea, getNodes]);
+    }, [
+        area,
+        tables,
+        relationships,
+        updateTablesState,
+        updateArea,
+        getNodes,
+        forkRelationships,
+    ]);
 
     if (!isDesktop || readonly) {
         return <>{children}</>;

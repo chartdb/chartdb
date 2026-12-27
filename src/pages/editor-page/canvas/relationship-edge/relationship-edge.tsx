@@ -1,9 +1,14 @@
 import React, { useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import type { Edge, EdgeProps } from '@xyflow/react';
-import { getSmoothStepPath, Position, useReactFlow } from '@xyflow/react';
+import type { Edge, EdgeProps, InternalNode } from '@xyflow/react';
+import { Position, useReactFlow } from '@xyflow/react';
 import type { DBRelationship, Cardinality } from '@/lib/domain/db-relationship';
-import { RIGHT_HANDLE_ID_PREFIX } from '../table-node/table-node-field';
+import {
+    LEFT_HANDLE_ID_PREFIX,
+    RIGHT_HANDLE_ID_PREFIX,
+    TARGET_ID_PREFIX,
+} from '../table-node/table-node-field';
+import { TABLE_FIELD_HEIGHT, TABLE_HEADER_HEIGHT } from '@/lib/domain/db-table';
 import { useChartDB } from '@/hooks/use-chartdb';
 import { cn } from '@/lib/utils';
 import { getCardinalityMarkerId } from '../canvas-utils';
@@ -12,6 +17,52 @@ import { useLocalConfig } from '@/hooks/use-local-config';
 import { useCanvas } from '@/hooks/use-canvas';
 import { EditRelationshipPopover } from './edit-relationship-popover';
 import { EllipsisIcon } from 'lucide-react';
+import {
+    getEdgeSideGeometry,
+    getRelationshipEdgePath,
+    type EdgeSide,
+} from './relationship-edge-utils';
+
+const getNodeHandlePoint = (
+    node: InternalNode | undefined,
+    handleType: 'source' | 'target',
+    handleId?: string
+): { x: number; y: number } | null => {
+    if (!node) {
+        return null;
+    }
+
+    const handles = node.internals.handleBounds?.[handleType];
+    if (!handles || handles.length === 0) {
+        return null;
+    }
+
+    const handle = handleId
+        ? handles.find((candidate) => candidate.id === handleId)
+        : handles[0];
+
+    if (!handle) {
+        return null;
+    }
+
+    const x = node.internals.positionAbsolute.x + handle.x;
+    const y = node.internals.positionAbsolute.y + handle.y;
+    const width = handle.width ?? 1;
+    const height = handle.height ?? 1;
+
+    switch (handle.position) {
+        case Position.Left:
+            return { x, y: y + height / 2 };
+        case Position.Right:
+            return { x: x + width, y: y + height / 2 };
+        case Position.Top:
+            return { x: x + width / 2, y };
+        case Position.Bottom:
+            return { x: x + width / 2, y: y + height };
+        default:
+            return { x, y: y + height / 2 };
+    }
+};
 
 export type RelationshipEdgeType = Edge<
     {
@@ -37,10 +88,14 @@ export const RelationshipEdge: React.FC<EdgeProps<RelationshipEdgeType>> =
             const { getInternalNode, getEdge } = useReactFlow();
             const { checkIfRelationshipRemoved, checkIfNewRelationship } =
                 useDiff();
-            const { showCardinality } = useLocalConfig();
+            const { showCardinality, forkRelationships } = useLocalConfig();
 
-            const { relationships, updateRelationship, removeRelationship } =
-                useChartDB();
+            const {
+                relationships,
+                tables,
+                updateRelationship,
+                removeRelationship,
+            } = useChartDB();
             const {
                 editRelationshipPopover,
                 openRelationshipPopover,
@@ -232,50 +287,292 @@ export const RelationshipEdge: React.FC<EdgeProps<RelationshipEdgeType>> =
             );
 
             const sourceWidth = sourceNode?.measured.width ?? 0;
-            const sourceLeftX =
-                sourceHandle === 'left'
-                    ? sourceX + 3
-                    : sourceX - sourceWidth - 10;
-            const sourceRightX =
-                sourceHandle === 'left' ? sourceX + sourceWidth + 9 : sourceX;
-
             const targetWidth = targetNode?.measured.width ?? 0;
-            const targetLeftX = targetX - 1;
-            const targetRightX = targetX + targetWidth + 10;
 
-            const { sourceSide, targetSide } = useMemo(() => {
-                const distances = {
-                    leftToLeft: Math.abs(sourceLeftX - targetLeftX),
-                    leftToRight: Math.abs(sourceLeftX - targetRightX),
-                    rightToLeft: Math.abs(sourceRightX - targetLeftX),
-                    rightToRight: Math.abs(sourceRightX - targetRightX),
+            const {
+                sourceSide,
+                targetSide,
+                sourceLeftX,
+                sourceRightX,
+                targetLeftX,
+                targetRightX,
+            } = useMemo(
+                () =>
+                    getEdgeSideGeometry({
+                        sourceX,
+                        targetX,
+                        sourceWidth,
+                        targetWidth,
+                        sourceHandle,
+                    }),
+                [sourceX, targetX, sourceWidth, targetWidth, sourceHandle]
+            );
+
+            // Relationship edges that share a source or target column need
+            // separate lanes near that column. Every edge in a group shares a
+            // short trunk from the column, then forks to its lane marker while
+            // the rest of the path keeps the original smooth-step routing.
+            const endpointLanes = useMemo(() => {
+                const singleLane = {
+                    source: { index: 0, count: 1 },
+                    target: { index: 0, count: 1 },
                 };
 
-                const minDistance = Math.min(
-                    distances.leftToLeft,
-                    distances.leftToRight,
-                    distances.rightToLeft,
-                    distances.rightToRight
+                if (!relationship || !forkRelationships) {
+                    return singleLane;
+                }
+
+                const tableById = new Map(
+                    tables.map((table) => [table.id, table])
+                );
+                type SourceEndpoint = {
+                    x: number;
+                    y: number;
+                    width: number;
+                    handleSide: EdgeSide;
+                };
+                type TargetEndpoint = {
+                    x: number;
+                    y: number;
+                    width: number;
+                };
+
+                const getSourceEndpoint = (
+                    rel: DBRelationship
+                ): SourceEndpoint => {
+                    const siblingNode = getInternalNode(rel.sourceTableId);
+                    const siblingTable = tableById.get(rel.sourceTableId);
+                    const siblingEdge = getEdge(rel.id);
+                    const handleId =
+                        siblingEdge?.sourceHandle ??
+                        `${LEFT_HANDLE_ID_PREFIX}${rel.sourceFieldId}`;
+                    const handleSide: EdgeSide =
+                        siblingEdge?.sourceHandle?.startsWith?.(
+                            RIGHT_HANDLE_ID_PREFIX
+                        )
+                            ? 'right'
+                            : 'left';
+                    const width =
+                        siblingNode?.measured.width ?? siblingTable?.width ?? 0;
+                    const point = getNodeHandlePoint(
+                        siblingNode,
+                        'source',
+                        handleId
+                    );
+
+                    if (point) {
+                        return { ...point, width, handleSide };
+                    }
+
+                    const fieldIndex = Math.max(
+                        0,
+                        siblingTable?.fields.findIndex(
+                            (field) => field.id === rel.sourceFieldId
+                        ) ?? 0
+                    );
+                    const nodeX =
+                        siblingNode?.internals.positionAbsolute.x ??
+                        siblingTable?.x ??
+                        0;
+                    const nodeY =
+                        siblingNode?.internals.positionAbsolute.y ??
+                        siblingTable?.y ??
+                        0;
+
+                    return {
+                        x: nodeX + (handleSide === 'right' ? width : 0),
+                        y:
+                            nodeY +
+                            TABLE_HEADER_HEIGHT +
+                            fieldIndex * TABLE_FIELD_HEIGHT +
+                            TABLE_FIELD_HEIGHT / 2,
+                        width,
+                        handleSide,
+                    };
+                };
+
+                const getTargetEndpoint = (
+                    rel: DBRelationship
+                ): TargetEndpoint => {
+                    const siblingNode = getInternalNode(rel.targetTableId);
+                    const siblingTable = tableById.get(rel.targetTableId);
+                    const siblingEdge = getEdge(rel.id);
+                    const handleId =
+                        siblingEdge?.targetHandle ??
+                        `${TARGET_ID_PREFIX}0_${rel.targetFieldId}`;
+                    const width =
+                        siblingNode?.measured.width ?? siblingTable?.width ?? 0;
+                    const point = getNodeHandlePoint(
+                        siblingNode,
+                        'target',
+                        handleId
+                    );
+
+                    if (point) {
+                        return { ...point, width };
+                    }
+
+                    const fieldIndex = Math.max(
+                        0,
+                        siblingTable?.fields.findIndex(
+                            (field) => field.id === rel.targetFieldId
+                        ) ?? 0
+                    );
+                    const nodeX =
+                        siblingNode?.internals.positionAbsolute.x ??
+                        siblingTable?.x ??
+                        0;
+                    const nodeY =
+                        siblingNode?.internals.positionAbsolute.y ??
+                        siblingTable?.y ??
+                        0;
+
+                    return {
+                        x: nodeX,
+                        y:
+                            nodeY +
+                            TABLE_HEADER_HEIGHT +
+                            fieldIndex * TABLE_FIELD_HEIGHT +
+                            TABLE_FIELD_HEIGHT / 2,
+                        width,
+                    };
+                };
+
+                const getSourceEndpointFor = (
+                    rel: DBRelationship
+                ): SourceEndpoint =>
+                    rel.id === id
+                        ? {
+                              x: sourceX,
+                              y: sourceY,
+                              width: sourceWidth,
+                              handleSide: sourceHandle,
+                          }
+                        : getSourceEndpoint(rel);
+
+                const getTargetEndpointFor = (
+                    rel: DBRelationship
+                ): TargetEndpoint =>
+                    rel.id === id
+                        ? { x: targetX, y: targetY, width: targetWidth }
+                        : getTargetEndpoint(rel);
+
+                const targetSiblings: { id: string; sourceY: number }[] = [];
+                for (const rel of relationships) {
+                    if (
+                        rel.targetTableId !== target ||
+                        rel.targetFieldId !== relationship.targetFieldId
+                    ) {
+                        continue;
+                    }
+
+                    const siblingSource = getSourceEndpointFor(rel);
+                    const siblingSides = getEdgeSideGeometry({
+                        sourceX: siblingSource.x,
+                        targetX,
+                        sourceWidth: siblingSource.width,
+                        targetWidth,
+                        sourceHandle: siblingSource.handleSide,
+                    });
+
+                    if (siblingSides.targetSide !== targetSide) {
+                        continue;
+                    }
+
+                    targetSiblings.push({
+                        id: rel.id,
+                        sourceY: siblingSource.y,
+                    });
+                }
+
+                if (!targetSiblings.some((sibling) => sibling.id === id)) {
+                    targetSiblings.push({ id, sourceY });
+                }
+
+                targetSiblings.sort(
+                    (a, b) =>
+                        a.sourceY - b.sourceY ||
+                        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
                 );
 
-                const minDistanceKey = Object.keys(distances).find(
-                    (key) =>
-                        distances[key as keyof typeof distances] === minDistance
-                ) as keyof typeof distances;
+                const sourceSiblings: { id: string; targetY: number }[] = [];
+                for (const rel of relationships) {
+                    if (
+                        rel.sourceTableId !== source ||
+                        rel.sourceFieldId !== relationship.sourceFieldId
+                    ) {
+                        continue;
+                    }
 
-                switch (minDistanceKey) {
-                    case 'leftToRight':
-                        return { sourceSide: 'left', targetSide: 'right' };
-                    case 'rightToLeft':
-                        return { sourceSide: 'right', targetSide: 'left' };
-                    case 'rightToRight':
-                        return { sourceSide: 'right', targetSide: 'right' };
-                    default:
-                        return { sourceSide: 'left', targetSide: 'left' };
+                    const siblingSource = getSourceEndpointFor(rel);
+                    const siblingTarget = getTargetEndpointFor(rel);
+                    const siblingSides = getEdgeSideGeometry({
+                        sourceX: siblingSource.x,
+                        targetX: siblingTarget.x,
+                        sourceWidth: siblingSource.width,
+                        targetWidth: siblingTarget.width,
+                        sourceHandle: siblingSource.handleSide,
+                    });
+
+                    if (siblingSides.sourceSide !== sourceSide) {
+                        continue;
+                    }
+
+                    sourceSiblings.push({
+                        id: rel.id,
+                        targetY: siblingTarget.y,
+                    });
                 }
-            }, [sourceLeftX, sourceRightX, targetLeftX, targetRightX]);
 
-            const edgePath = useMemo(() => {
+                if (!sourceSiblings.some((sibling) => sibling.id === id)) {
+                    sourceSiblings.push({ id, targetY });
+                }
+
+                sourceSiblings.sort(
+                    (a, b) =>
+                        a.targetY - b.targetY ||
+                        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+                );
+
+                const targetIndex = targetSiblings.findIndex(
+                    (sibling) => sibling.id === id
+                );
+                const sourceIndex = sourceSiblings.findIndex(
+                    (sibling) => sibling.id === id
+                );
+
+                return {
+                    source: {
+                        index: sourceIndex < 0 ? 0 : sourceIndex,
+                        count: sourceSiblings.length,
+                    },
+                    target: {
+                        index: targetIndex < 0 ? 0 : targetIndex,
+                        count: targetSiblings.length,
+                    },
+                };
+            }, [
+                relationships,
+                tables,
+                id,
+                relationship,
+                source,
+                target,
+                sourceX,
+                sourceY,
+                sourceWidth,
+                sourceHandle,
+                targetX,
+                targetY,
+                targetWidth,
+                sourceSide,
+                targetSide,
+                getInternalNode,
+                getEdge,
+                forkRelationships,
+            ]);
+
+            const edgePaths = useMemo(() => {
                 // Round values to prevent tiny changes from triggering recalculation
                 const roundedSourceX = Math.round(
                     sourceSide === 'left' ? sourceLeftX : sourceRightX
@@ -286,19 +583,19 @@ export const RelationshipEdge: React.FC<EdgeProps<RelationshipEdgeType>> =
                 const roundedSourceY = Math.round(sourceY);
                 const roundedTargetY = Math.round(targetY);
 
-                const [path] = getSmoothStepPath({
+                return getRelationshipEdgePath({
                     sourceX: roundedSourceX,
                     sourceY: roundedSourceY,
                     targetX: roundedTargetX,
                     targetY: roundedTargetY,
-                    borderRadius: 14,
-                    sourcePosition:
-                        sourceSide === 'left' ? Position.Left : Position.Right,
-                    targetPosition:
-                        targetSide === 'left' ? Position.Left : Position.Right,
+                    sourceSide,
+                    targetSide,
+                    sourceLaneIndex: endpointLanes.source.index,
+                    sourceLaneCount: endpointLanes.source.count,
+                    targetLaneIndex: endpointLanes.target.index,
+                    targetLaneCount: endpointLanes.target.count,
                     offset: (edgeNumber + 1 + (showCardinality ? 1.5 : 0)) * 14,
                 });
-                return path;
             }, [
                 sourceLeftX,
                 sourceRightX,
@@ -310,6 +607,10 @@ export const RelationshipEdge: React.FC<EdgeProps<RelationshipEdgeType>> =
                 targetSide,
                 edgeNumber,
                 showCardinality,
+                endpointLanes.source.index,
+                endpointLanes.source.count,
+                endpointLanes.target.index,
+                endpointLanes.target.count,
             ]);
 
             const sourceMarker = useMemo(
@@ -351,50 +652,57 @@ export const RelationshipEdge: React.FC<EdgeProps<RelationshipEdgeType>> =
                 [checkIfRelationshipRemoved, relationship?.id]
             );
 
-            // Calculate the midpoint of the edge for the indicator
-            const edgeMidpoint = useMemo(() => {
-                const sourceXPos =
-                    sourceSide === 'left' ? sourceLeftX : sourceRightX;
-                const targetXPos =
-                    targetSide === 'left' ? targetLeftX : targetRightX;
-                return {
-                    x: (sourceXPos + targetXPos) / 2,
-                    y: (sourceY + targetY) / 2,
-                };
-            }, [
-                sourceSide,
-                targetSide,
-                sourceLeftX,
-                sourceRightX,
-                targetLeftX,
-                targetRightX,
-                sourceY,
-                targetY,
+            // Use the point calculated by the edge router so the edit button
+            // always sits on the actual (possibly shifted) track.
+            const edgeMidpoint = useMemo(
+                () => ({
+                    x: edgePaths.labelX,
+                    y: edgePaths.labelY,
+                }),
+                [edgePaths.labelX, edgePaths.labelY]
+            );
+
+            const edgePathClassName = cn([
+                'react-flow__edge-path',
+                `!stroke-2 ${selected ? '!stroke-pink-600' : '!stroke-slate-400'}`,
+                {
+                    '!stroke-green-500 !stroke-[3px]': isDiffNewRelationship,
+                    '!stroke-red-500 !stroke-[3px]': isDiffRelationshipRemoved,
+                },
             ]);
 
             return (
                 <>
+                    {edgePaths.sourceTailPath ? (
+                        <path
+                            d={edgePaths.sourceTailPath}
+                            fill="none"
+                            className={edgePathClassName}
+                            onClick={handleEdgeClick}
+                            onContextMenu={handleContextMenu}
+                        />
+                    ) : null}
                     <path
                         id={id}
-                        d={edgePath}
+                        d={edgePaths.mainPath}
                         markerStart={`url(#${sourceMarker})`}
                         markerEnd={`url(#${targetMarker})`}
                         fill="none"
-                        className={cn([
-                            'react-flow__edge-path',
-                            `!stroke-2 ${selected ? '!stroke-pink-600' : '!stroke-slate-400'}`,
-                            {
-                                '!stroke-green-500 !stroke-[3px]':
-                                    isDiffNewRelationship,
-                                '!stroke-red-500 !stroke-[3px]':
-                                    isDiffRelationshipRemoved,
-                            },
-                        ])}
+                        className={edgePathClassName}
                         onClick={handleEdgeClick}
                         onContextMenu={handleContextMenu}
                     />
+                    {edgePaths.targetTailPath ? (
+                        <path
+                            d={edgePaths.targetTailPath}
+                            fill="none"
+                            className={edgePathClassName}
+                            onClick={handleEdgeClick}
+                            onContextMenu={handleContextMenu}
+                        />
+                    ) : null}
                     <path
-                        d={edgePath}
+                        d={edgePaths.fullPath}
                         fill="none"
                         strokeOpacity={0}
                         strokeWidth={20}

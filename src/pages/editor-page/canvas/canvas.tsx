@@ -166,6 +166,7 @@ const tableToTableNode = (
         forceShow,
         isRelationshipCreatingTarget = false,
         targetEdgeCounts,
+        fieldConnectionCounts,
     }: {
         filter?: DiagramFilter;
         databaseType: DatabaseType;
@@ -174,6 +175,7 @@ const tableToTableNode = (
         forceShow?: boolean;
         isRelationshipCreatingTarget?: boolean;
         targetEdgeCounts?: Record<string, number>;
+        fieldConnectionCounts?: Record<string, number>;
     }
 ): TableNodeType => {
     // Always use absolute position for now
@@ -203,6 +205,7 @@ const tableToTableNode = (
             isOverlapping: false,
             isRelationshipCreatingTarget,
             targetEdgeCounts,
+            fieldConnectionCounts,
         },
         width: table.width ?? MIN_TABLE_SIZE,
         hidden,
@@ -307,7 +310,12 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
     } = useChartDB();
     const { showSidePanel } = useLayout();
     const { effectiveTheme } = useTheme();
-    const { scrollAction, showDBViews, showMiniMapOnCanvas } = useLocalConfig();
+    const {
+        scrollAction,
+        showDBViews,
+        showMiniMapOnCanvas,
+        forkRelationships,
+    } = useLocalConfig();
     const { isMd: isDesktop } = useBreakpoint('md');
     const [highlightOverlappingTables, setHighlightOverlappingTables] =
         useState(false);
@@ -587,10 +595,16 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
         // Compute target edge counts per field (same logic as edge creation)
         // This ensures handle creation is synchronized with edge indices
         const targetEdgeCountsByField: Record<string, number> = {};
+        const fieldConnectionCountsByField: Record<string, number> = {};
         relationships.forEach((rel) => {
-            const fieldId = rel.targetFieldId;
-            targetEdgeCountsByField[fieldId] =
-                (targetEdgeCountsByField[fieldId] || 0) + 1;
+            const targetFieldId = rel.targetFieldId;
+            targetEdgeCountsByField[targetFieldId] =
+                (targetEdgeCountsByField[targetFieldId] || 0) + 1;
+            fieldConnectionCountsByField[targetFieldId] =
+                (fieldConnectionCountsByField[targetFieldId] || 0) + 1;
+            const sourceFieldId = rel.sourceFieldId;
+            fieldConnectionCountsByField[sourceFieldId] =
+                (fieldConnectionCountsByField[sourceFieldId] || 0) + 1;
         });
 
         setNodes((prevNodes) => {
@@ -601,10 +615,16 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
 
                     // Get target edge counts for this table's fields
                     const tableTargetEdgeCounts: Record<string, number> = {};
+                    const tableFieldConnectionCounts: Record<string, number> =
+                        {};
                     table.fields.forEach((field) => {
                         if (targetEdgeCountsByField[field.id]) {
                             tableTargetEdgeCounts[field.id] =
                                 targetEdgeCountsByField[field.id];
+                        }
+                        if (fieldConnectionCountsByField[field.id]) {
+                            tableFieldConnectionCounts[field.id] =
+                                fieldConnectionCountsByField[field.id];
                         }
                     });
 
@@ -616,6 +636,7 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                         forceShow: shouldForceShowTable(table.id),
                         isRelationshipCreatingTarget: false,
                         targetEdgeCounts: tableTargetEdgeCounts,
+                        fieldConnectionCounts: tableFieldConnectionCounts,
                     });
 
                     // Check if table uses the highlighted custom type
@@ -730,6 +751,8 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                                 },
                             }) && (showDBViews ? true : !table.isView)
                     ),
+                    relationships,
+                    forkRelationships,
                 });
                 setOverlapGraph(overlappingTablesInDiagram);
                 fitView({
@@ -741,7 +764,16 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
             prevFilter.current = filter;
             prevShowDBViews.current = showDBViews;
         }
-    }, [filter, fitView, tables, setOverlapGraph, databaseType, showDBViews]);
+    }, [
+        filter,
+        fitView,
+        tables,
+        setOverlapGraph,
+        databaseType,
+        showDBViews,
+        relationships,
+        forkRelationships,
+    ]);
 
     useEffect(() => {
         const checkParentAreas = debounce(() => {
@@ -754,7 +786,9 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
 
             const updatedTables = updateTablesParentAreas(
                 visibleTables,
-                visibleAreas
+                visibleAreas,
+                relationships,
+                forkRelationships
             );
             const needsUpdate: Array<{
                 id: string;
@@ -796,7 +830,7 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
         }, 300);
 
         checkParentAreas();
-    }, [nodes, updateTablesState]);
+    }, [nodes, updateTablesState, relationships, forkRelationships]);
 
     const onConnectHandler = useCallback(
         async (params: AddEdgeParams) => {
@@ -933,7 +967,9 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                                 (node) => !node.hidden && node.type === 'table'
                             ) as TableNodeType[],
                         },
-                        newOverlappingGraph
+                        newOverlappingGraph,
+                        relationships,
+                        forkRelationships
                     );
                 }
 
@@ -954,14 +990,23 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                                 (node) => !node.hidden && node.type === 'table'
                             ) as TableNodeType[],
                         },
-                        newOverlappingGraph
+                        newOverlappingGraph,
+                        relationships,
+                        forkRelationships
                     );
                 }
 
                 setOverlapGraph(newOverlappingGraph);
             }
         },
-        [nodes, overlapGraph, setOverlapGraph, getNode]
+        [
+            nodes,
+            overlapGraph,
+            setOverlapGraph,
+            getNode,
+            relationships,
+            forkRelationships,
+        ]
     );
 
     const updateOverlappingGraphOnChangesDebounced = debounce(
@@ -1347,7 +1392,9 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                                 (node) => !node.hidden && node.type === 'table'
                             ) as TableNodeType[],
                         },
-                        overlapGraph
+                        overlapGraph,
+                        relationships,
+                        forkRelationships
                     );
                 }
 
@@ -1384,7 +1431,9 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                             (node) => !node.hidden && node.type === 'table'
                         ) as TableNodeType[],
                     },
-                    overlapGraph
+                    overlapGraph,
+                    relationships,
+                    forkRelationships
                 );
                 setOverlapGraph(newOverlappingGraph);
 
@@ -1410,10 +1459,14 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
 
                 const measured = {
                     ...(node.measured ?? {}),
-                    height: calcTableHeight({
-                        ...node.data.table,
-                        fields: event.data.fields,
-                    }),
+                    height: calcTableHeight(
+                        {
+                            ...node.data.table,
+                            fields: event.data.fields,
+                        },
+                        relationships,
+                        forkRelationships
+                    ),
                 };
 
                 newOverlappingGraph = findTableOverlapping(
@@ -1428,7 +1481,9 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                             (node) => !node.hidden && node.type === 'table'
                         ) as TableNodeType[],
                     },
-                    overlapGraph
+                    overlapGraph,
+                    relationships,
+                    forkRelationships
                 );
                 setOverlapGraph(newOverlappingGraph);
             } else if (event.action === 'load_diagram') {
@@ -1447,6 +1502,8 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
                                 },
                             }) && (showDBViews ? true : !table.isView)
                     ),
+                    relationships: event.data.diagram.relationships ?? [],
+                    forkRelationships,
                 });
                 setOverlapGraph(overlappingTablesInDiagram);
             }
@@ -1460,6 +1517,8 @@ export const Canvas: React.FC<CanvasProps> = ({ initialTables }) => {
             setNodes,
             databaseType,
             showDBViews,
+            relationships,
+            forkRelationships,
         ]
     );
 

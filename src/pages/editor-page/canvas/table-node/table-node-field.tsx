@@ -21,6 +21,10 @@ import {
     Pencil,
 } from 'lucide-react';
 import { generateDBFieldSuffix, type DBField } from '@/lib/domain/db-field';
+import {
+    getTableFieldRowHeight,
+    TABLE_FIELD_HEIGHT,
+} from '@/lib/domain/db-table';
 import { useChartDB } from '@/hooks/use-chartdb';
 import { cn } from '@/lib/utils';
 import {
@@ -50,6 +54,8 @@ export interface TableNodeFieldProps {
     isConnectable: boolean;
     // Target edge count passed from canvas to ensure sync with edge creation
     targetEdgeCount?: number;
+    // Total connections (source + target) used to size the row for lane forks
+    fieldConnectionCount?: number;
 }
 
 const arePropsEqual = (
@@ -75,7 +81,8 @@ const arePropsEqual = (
         prevProps.visible === nextProps.visible &&
         prevProps.isConnectable === nextProps.isConnectable &&
         prevProps.tableNodeId === nextProps.tableNodeId &&
-        prevProps.targetEdgeCount === nextProps.targetEdgeCount
+        prevProps.targetEdgeCount === nextProps.targetEdgeCount &&
+        prevProps.fieldConnectionCount === nextProps.fieldConnectionCount
     );
 };
 
@@ -88,6 +95,7 @@ export const TableNodeField: React.FC<TableNodeFieldProps> = React.memo(
         visible,
         isConnectable,
         targetEdgeCount,
+        fieldConnectionCount,
     }) => {
         const { relationships, readonly, highlightedCustomType, databaseType } =
             useChartDB();
@@ -321,7 +329,7 @@ export const TableNodeField: React.FC<TableNodeFieldProps> = React.memo(
             if (!highlightedCustomType) return false;
             return field.type.name === highlightedCustomType.name;
         }, [highlightedCustomType, field.type.name]);
-        const { showFieldAttributes } = useLocalConfig();
+        const { showFieldAttributes, forkRelationships } = useLocalConfig();
 
         const { closeAllTablesInSidebar } = useLayout();
         const { setEditTableModeTable } = useCanvas();
@@ -343,18 +351,24 @@ export const TableNodeField: React.FC<TableNodeFieldProps> = React.memo(
             readonly,
         ]);
 
+        const rowHeight = forkRelationships
+            ? getTableFieldRowHeight(
+                  fieldConnectionCount ?? numberOfEdgesToField
+              )
+            : TABLE_FIELD_HEIGHT;
+
         return (
             <div
                 className={cn(
-                    'group relative flex h-8 items-center justify-between gap-1 border-t px-3 text-sm last:rounded-b-[6px] hover:bg-slate-100 dark:hover:bg-slate-800',
+                    'group relative flex items-center justify-between gap-1 border-t px-3 text-sm last:rounded-b-[6px] hover:bg-slate-100 dark:hover:bg-slate-800',
                     'transition-all duration-200 ease-in-out',
                     {
                         'bg-pink-100 dark:bg-pink-900':
                             highlighted && !isCustomTypeHighlighted,
                         'bg-yellow-100 dark:bg-yellow-900':
                             isCustomTypeHighlighted,
-                        'max-h-8 opacity-100': visible,
-                        'z-0 max-h-0 overflow-hidden opacity-0': !visible,
+                        'opacity-100': visible,
+                        'z-0 overflow-hidden opacity-0': !visible,
                         'bg-sky-200 dark:bg-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900 border-sky-300 dark:border-sky-700':
                             isDiffFieldChanged &&
                             !isSummaryOnly &&
@@ -366,6 +380,10 @@ export const TableNodeField: React.FC<TableNodeFieldProps> = React.memo(
                             isDiffNewField,
                     }
                 )}
+                style={{
+                    height: visible ? rowHeight : 0,
+                    maxHeight: visible ? rowHeight : 0,
+                }}
             >
                 {isConnectable ? (
                     <>

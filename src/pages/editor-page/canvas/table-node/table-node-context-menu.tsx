@@ -26,6 +26,7 @@ import {
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCanvas } from '@/hooks/use-canvas';
+import { useLocalConfig } from '@/hooks/use-local-config';
 import { useReactFlow, useStore } from '@xyflow/react';
 
 export interface TableNodeContextMenuProps {
@@ -49,6 +50,7 @@ export const TableNodeContextMenu: React.FC<
     const { closeAllTablesInSidebar } = useLayout();
     const { t } = useTranslation();
     const { isMd: isDesktop } = useBreakpoint('md');
+    const { forkRelationships } = useLocalConfig();
     const { setEditTableModeTable, startFloatingEdgeCreation } = useCanvas();
     const { getNodes } = useReactFlow();
 
@@ -138,7 +140,12 @@ export const TableNodeContextMenu: React.FC<
             const allAreaTables = [...existingAreaTables, ...movingTables];
 
             const { positions, requiredWidth, requiredHeight } =
-                arrangeTablesForArea(allAreaTables, relationships, areaRect);
+                arrangeTablesForArea(
+                    allAreaTables,
+                    relationships,
+                    areaRect,
+                    forkRelationships
+                );
 
             if (
                 requiredWidth > areaRect.width ||
@@ -165,7 +172,15 @@ export const TableNodeContextMenu: React.FC<
                 { updateHistory: true }
             );
         },
-        [tables, relationships, areas, getNodes, updateArea, updateTablesState]
+        [
+            tables,
+            relationships,
+            areas,
+            getNodes,
+            updateArea,
+            updateTablesState,
+            forkRelationships,
+        ]
     );
 
     const moveToAreaHandler = useCallback(

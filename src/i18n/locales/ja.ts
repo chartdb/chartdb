@@ -44,6 +44,7 @@ export const ja: LanguageTranslation = {
                 hide_dependencies: 'Hide Dependencies',
                 // TODO: Translate
                 show_minimap: 'Show Mini Map',
+                fork_relationship_edges: 'Fork Relationship Edges',
                 hide_minimap: 'Hide Mini Map',
             },
             backup: {

@@ -1,9 +1,10 @@
-import type { Cardinality } from '@/lib/domain/db-relationship';
+import type { Cardinality, DBRelationship } from '@/lib/domain/db-relationship';
 import { type TableNodeType } from './table-node/table-node';
 import { addEdge, createGraph, removeEdge, type Graph } from '@/lib/graph';
 import {
     getTableDimensions,
     calcTableHeight,
+    calcTableHeightWithCounts,
     type DBTable,
     MIN_TABLE_SIZE,
 } from '@/lib/domain/db-table';
@@ -21,10 +22,11 @@ export const getCardinalityMarkerId = ({
 }) =>
     `cardinality_${selected ? 'selected' : 'not_selected'}_${cardinality}_${side}`;
 
-const calcRect = ({
-    node,
-    table,
-}: ExactlyOne<{ table: DBTable; node: TableNodeType }>) => {
+const calcRect = (
+    { node, table }: ExactlyOne<{ table: DBTable; node: TableNodeType }>,
+    relationships?: DBRelationship[],
+    forkRelationships = false
+) => {
     const id = node?.id ?? table?.id ?? '';
     const x = node?.position.x ?? table?.x ?? 0;
     const y = node?.position.y ?? table?.y ?? 0;
@@ -34,8 +36,14 @@ const calcRect = ({
         table?.width ??
         MIN_TABLE_SIZE;
     const height = node
-        ? (node?.measured?.height ?? calcTableHeight(node.data.table))
-        : calcTableHeight(table);
+        ? (node?.measured?.height ??
+          calcTableHeightWithCounts(
+              node.data.table,
+              node.data.fieldConnectionCounts ?? node.data.targetEdgeCounts,
+              undefined,
+              forkRelationships
+          ))
+        : calcTableHeight(table, relationships, forkRelationships);
 
     return {
         id,
@@ -61,10 +69,16 @@ export const findTableOverlapping = (
         nodes: TableNodeType[];
         tables: DBTable[];
     }>,
-    graph: Graph<string>
+    graph: Graph<string>,
+    relationships?: DBRelationship[],
+    forkRelationships = false
 ): Graph<string> => {
     const id = node?.id ?? table?.id ?? '';
-    const tableRect = calcRect(node ? { node } : { table });
+    const tableRect = calcRect(
+        node ? { node } : { table },
+        relationships,
+        forkRelationships
+    );
 
     for (const otherTable of nodes ?? tables ?? []) {
         if (id === otherTable.id) {
@@ -74,8 +88,16 @@ export const findTableOverlapping = (
         const isNode = !!nodes;
 
         const otherTableRect = isNode
-            ? calcRect({ node: otherTable as TableNodeType })
-            : calcRect({ table: otherTable as DBTable });
+            ? calcRect(
+                  { node: otherTable as TableNodeType },
+                  relationships,
+                  forkRelationships
+              )
+            : calcRect(
+                  { table: otherTable as DBTable },
+                  relationships,
+                  forkRelationships
+              );
 
         if (
             tableRect.left < otherTableRect.right &&
@@ -95,19 +117,36 @@ export const findTableOverlapping = (
 export const findOverlappingTables = ({
     tables,
     nodes,
+    relationships,
+    forkRelationships = false,
 }: ExactlyOne<{
     nodes: TableNodeType[];
     tables: DBTable[];
-}>): Graph<string> => {
+}> & {
+    relationships?: DBRelationship[];
+    forkRelationships?: boolean;
+}): Graph<string> => {
     let graph = createGraph<string>();
 
     if (tables) {
         for (const table of tables) {
-            graph = findTableOverlapping({ table }, { tables }, graph);
+            graph = findTableOverlapping(
+                { table },
+                { tables },
+                graph,
+                relationships,
+                forkRelationships
+            );
         }
     } else {
         for (const node of nodes) {
-            graph = findTableOverlapping({ node }, { nodes }, graph);
+            graph = findTableOverlapping(
+                { node },
+                { nodes },
+                graph,
+                relationships,
+                forkRelationships
+            );
         }
     }
 

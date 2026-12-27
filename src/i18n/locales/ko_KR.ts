@@ -43,6 +43,7 @@ export const ko_KR: LanguageTranslation = {
                 hide_dependencies: '종속성 숨기기',
                 // TODO: Translate
                 show_minimap: 'Show Mini Map',
+                fork_relationship_edges: 'Fork Relationship Edges',
                 hide_minimap: 'Hide Mini Map',
             },
             backup: {
