@@ -3,9 +3,13 @@ import { getTableDimensions } from '../canvas-utils';
 import type { TableNodeType } from '../table-node/table-node';
 import { useOnViewportChange, useReactFlow } from '@xyflow/react';
 import { useDebounce } from '@/hooks/use-debounce-v2';
+import { useChartDB } from '@/hooks/use-chartdb';
+import { useLocalConfig } from '@/hooks/use-local-config';
 
 export const useIsLostInCanvas = () => {
     const { getNodes, getViewport } = useReactFlow();
+    const { relationships } = useChartDB();
+    const { forkRelationships } = useLocalConfig();
     const [noTablesVisible, setNoTablesVisible] = useState<boolean>(false);
 
     // Check if any tables are visible in the current viewport
@@ -48,9 +52,14 @@ export const useIsLostInCanvas = () => {
 
             if (node.type === 'table' && node.data?.table) {
                 const tableNodeType = node as TableNodeType;
-                const dimensions = getTableDimensions(tableNodeType.data.table);
-                nodeWidth = dimensions.width;
-                nodeHeight = dimensions.height;
+                const dimensions = getTableDimensions(
+                    tableNodeType.data.table,
+                    relationships,
+                    forkRelationships
+                );
+                nodeWidth = tableNodeType.measured?.width ?? dimensions.width;
+                nodeHeight =
+                    tableNodeType.measured?.height ?? dimensions.height;
             }
 
             // Node boundaries
@@ -69,7 +78,7 @@ export const useIsLostInCanvas = () => {
 
         // Only set to true if there are tables but none are visible
         setNoTablesVisible(!anyNodeVisible);
-    }, [getNodes, getViewport]);
+    }, [getNodes, getViewport, relationships, forkRelationships]);
 
     // Create a debounced version of checkVisibleTables
     const debouncedCheckVisibleTables = useDebounce(checkVisibleTables, 1000);

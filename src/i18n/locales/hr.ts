@@ -42,6 +42,7 @@ export const hr: LanguageTranslation = {
                 show_dependencies: 'Prikaži ovisnosti',
                 hide_dependencies: 'Sakrij ovisnosti',
                 show_minimap: 'Prikaži mini kartu',
+                fork_relationship_edges: 'Fork Relationship Edges',
                 hide_minimap: 'Sakrij mini kartu',
             },
             backup: {

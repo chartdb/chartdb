@@ -42,6 +42,7 @@ export const fr: LanguageTranslation = {
                 show_dependencies: 'Afficher les Dépendances',
                 hide_dependencies: 'Masquer les Dépendances',
                 show_minimap: 'Afficher la Mini Carte',
+                fork_relationship_edges: 'Fork Relationship Edges',
                 hide_minimap: 'Masquer la Mini Carte',
             },
             backup: {

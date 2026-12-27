@@ -43,6 +43,7 @@ export const ne: LanguageTranslation = {
                 hide_dependencies: 'डिपेन्डेन्सीहरू लुकाउनुहोस्',
                 // TODO: Translate
                 show_minimap: 'Show Mini Map',
+                fork_relationship_edges: 'Fork Relationship Edges',
                 hide_minimap: 'Hide Mini Map',
             },
             // TODO: Translate

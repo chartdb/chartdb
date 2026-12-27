@@ -42,6 +42,7 @@ export const ru: LanguageTranslation = {
                 show_dependencies: 'Показать зависимости',
                 hide_dependencies: 'Скрыть зависимости',
                 show_minimap: 'Показать мини-карту',
+                fork_relationship_edges: 'Fork Relationship Edges',
                 hide_minimap: 'Скрыть мини-карту',
             },
             backup: {

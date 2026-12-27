@@ -41,7 +41,7 @@ export const CanvasProvider = ({ children }: CanvasProviderProps) => {
         loading: filterLoading,
         hasActiveFilter,
     } = useDiagramFilter();
-    const { showDBViews } = useLocalConfig();
+    const { showDBViews, forkRelationships } = useLocalConfig();
     const { fitView, screenToFlowPosition, setNodes } = useReactFlow();
     const [overlapGraph, setOverlapGraph] =
         useState<Graph<string>>(createGraph());
@@ -106,10 +106,13 @@ export const CanvasProvider = ({ children }: CanvasProviderProps) => {
                 ),
                 areas,
                 mode: 'all',
+                forkRelationships,
             });
 
             const updatedOverlapGraph = findOverlappingTables({
                 tables: newTables,
+                relationships,
+                forkRelationships,
             });
 
             updateTablesState(
@@ -149,6 +152,7 @@ export const CanvasProvider = ({ children }: CanvasProviderProps) => {
             databaseType,
             areas,
             showDBViews,
+            forkRelationships,
         ]
     );
 

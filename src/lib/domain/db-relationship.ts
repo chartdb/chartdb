@@ -28,6 +28,13 @@ export const dbRelationshipSchema: z.ZodType<DBRelationship> = z.object({
     createdAt: z.number(),
 });
 
+/**
+ * Vertical spacing between relationship lanes that share the same target
+ * column. Used both for edge routing and to expand the target field row so
+ * lanes fit without overlapping neighbouring rows.
+ */
+export const RELATIONSHIP_LANE_GAP = 24;
+
 export type RelationshipType =
     | 'one_to_one'
     | 'one_to_many'

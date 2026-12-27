@@ -43,6 +43,7 @@ export const es: LanguageTranslation = {
                 hide_dependencies: 'Ocultar dependencias',
                 // TODO: Translate
                 show_minimap: 'Show Mini Map',
+                fork_relationship_edges: 'Fork Relationship Edges',
                 hide_minimap: 'Hide Mini Map',
             },
             backup: {

@@ -1,6 +1,7 @@
 import { dbIndexSchema, type DBIndex } from './db-index';
 import { dbFieldSchema, type DBField } from './db-field';
 import type { DBRelationship } from './db-relationship';
+import { RELATIONSHIP_LANE_GAP } from './db-relationship';
 import {
     dbCheckConstraintSchema,
     type DBCheckConstraint,
@@ -14,6 +15,10 @@ export const MAX_TABLE_SIZE = 450;
 export const MID_TABLE_SIZE = 337;
 export const MIN_TABLE_SIZE = 224;
 export const TABLE_MINIMIZED_FIELDS = 10;
+export const TABLE_HEADER_HEIGHT = 42;
+export const TABLE_FOOTER_HEIGHT = 32;
+export const TABLE_FIELD_HEIGHT = 32;
+export const TABLE_FIELD_LANE_GAP = RELATIONSHIP_LANE_GAP;
 
 export interface DBTable {
     id: string;
@@ -68,11 +73,13 @@ export const adjustTablePositions = ({
     tables: inputTables,
     areas: inputAreas = [],
     mode = 'all',
+    forkRelationships = false,
 }: {
     tables: DBTable[];
     relationships: DBRelationship[];
     areas?: Area[];
     mode?: 'all' | 'perSchema';
+    forkRelationships?: boolean;
 }): DBTable[] => {
     // Deep copy inputs for manipulation
     const tables = deepCopy(inputTables);
@@ -81,13 +88,25 @@ export const adjustTablePositions = ({
 
     // If there are no areas, fall back to the original algorithm
     if (areas.length === 0) {
-        return adjustTablePositionsWithoutAreas(tables, relationships, mode);
+        return adjustTablePositionsWithoutAreas(
+            tables,
+            relationships,
+            mode,
+            [],
+            relationships,
+            forkRelationships
+        );
     }
 
     // Update parentAreaId based on geometric containment before grouping
     // This ensures tables that are visually inside an area get assigned to it
     tables.forEach((table) => {
-        const containingArea = findContainingArea(table, areas);
+        const containingArea = findContainingArea(
+            table,
+            areas,
+            relationships,
+            forkRelationships
+        );
         table.parentAreaId = containingArea?.id || null;
     });
 
@@ -120,26 +139,21 @@ export const adjustTablePositions = ({
 
         // Only reposition tables that are outside their area bounds
         const tablesToReposition = tablesInArea.filter((table) => {
-            return !isTableInsideArea(table, area);
+            return !isTableInsideArea(
+                table,
+                area,
+                relationships,
+                forkRelationships
+            );
         });
 
         if (tablesToReposition.length > 0) {
-            // Create a sub-graph of relationships for tables that need repositioning
-            const areaRelationships = relationships.filter((rel) => {
-                const sourceNeedsReposition = tablesToReposition.some(
-                    (t) => t.id === rel.sourceTableId
-                );
-                const targetNeedsReposition = tablesToReposition.some(
-                    (t) => t.id === rel.targetTableId
-                );
-                return sourceNeedsReposition && targetNeedsReposition;
-            });
-
             // Position only tables that are outside the area bounds
             positionTablesWithinArea(
                 tablesToReposition,
-                areaRelationships,
-                area
+                relationships,
+                area,
+                forkRelationships
             );
         }
         // Tables already inside the area keep their positions
@@ -164,7 +178,9 @@ export const adjustTablePositions = ({
             freeTables,
             freeRelationships,
             mode,
-            areas
+            areas,
+            relationships,
+            forkRelationships
         );
     }
 
@@ -172,8 +188,17 @@ export const adjustTablePositions = ({
 };
 
 // Helper function to check if a table is inside an area
-function isTableInsideArea(table: DBTable, area: Area): boolean {
-    const tableDimensions = getTableDimensions(table);
+function isTableInsideArea(
+    table: DBTable,
+    area: Area,
+    relationships?: DBRelationship[],
+    forkRelationships = false
+): boolean {
+    const tableDimensions = getTableDimensions(
+        table,
+        relationships,
+        forkRelationships
+    );
     const padding = 20; // Same padding as used in positioning
 
     return (
@@ -187,8 +212,9 @@ function isTableInsideArea(table: DBTable, area: Area): boolean {
 // Helper function to position tables within an area
 export function positionTablesWithinArea(
     tables: DBTable[],
-    _relationships: DBRelationship[],
-    area: Area
+    relationships: DBRelationship[],
+    area: Area,
+    forkRelationships = false
 ) {
     if (tables.length === 0) return;
 
@@ -216,7 +242,11 @@ export function positionTablesWithinArea(
         table.y = area.y + padding + row * cellHeight + gapY / 2;
 
         // Ensure table stays within area bounds
-        const tableDimensions = getTableDimensions(table);
+        const tableDimensions = getTableDimensions(
+            table,
+            relationships,
+            forkRelationships
+        );
         const maxX = area.x + area.width - padding - tableDimensions.width;
         const maxY = area.y + area.height - padding - tableDimensions.height;
 
@@ -232,7 +262,9 @@ export function adjustTablePositionsWithoutAreas(
     tables: DBTable[],
     relationships: DBRelationship[],
     mode: 'all' | 'perSchema',
-    areas: Area[] = []
+    areas: Area[] = [],
+    dimensionRelationships: DBRelationship[] = relationships,
+    forkRelationships = false
 ): DBTable[] {
     const adjustPositionsForTables = (tablesToAdjust: DBTable[]) => {
         const defaultTableWidth = 200;
@@ -291,7 +323,11 @@ export function adjustTablePositionsWithoutAreas(
             if (!table)
                 return { width: defaultTableWidth, height: defaultTableHeight };
 
-            return getTableDimensions(table);
+            return getTableDimensions(
+                table,
+                dimensionRelationships,
+                forkRelationships
+            );
         };
 
         const isOverlapping = (
@@ -523,35 +559,125 @@ export function adjustTablePositionsWithoutAreas(
     return tables;
 }
 
-export const calcTableHeight = (table?: DBTable): number => {
+export const getTableFieldRowHeight = (connectionCount?: number): number => {
+    const count = connectionCount ?? 0;
+
+    if (count <= 1) {
+        return TABLE_FIELD_HEIGHT;
+    }
+
+    return TABLE_FIELD_HEIGHT + (count - 1) * TABLE_FIELD_LANE_GAP;
+};
+
+const getVisibleTableFields = (
+    table: DBTable,
+    relatedFieldIds?: Set<string>
+): DBField[] => {
+    const fields = table.fields;
+
+    if (table.expanded || fields.length <= TABLE_MINIMIZED_FIELDS) {
+        return fields;
+    }
+
+    if (!relatedFieldIds) {
+        return fields.slice(0, TABLE_MINIMIZED_FIELDS);
+    }
+
+    const mustDisplayedFields: DBField[] = [];
+    const nonMustDisplayedFields: DBField[] = [];
+
+    for (const field of fields) {
+        if (relatedFieldIds.has(field.id) || field.primaryKey) {
+            mustDisplayedFields.push(field);
+        } else {
+            nonMustDisplayedFields.push(field);
+        }
+    }
+
+    const visibleMustDisplayedFields = mustDisplayedFields.slice(
+        0,
+        TABLE_MINIMIZED_FIELDS
+    );
+    const remainingSlots =
+        TABLE_MINIMIZED_FIELDS - visibleMustDisplayedFields.length;
+    const visibleNonMustDisplayedFields =
+        remainingSlots > 0
+            ? nonMustDisplayedFields.slice(0, remainingSlots)
+            : [];
+    const visibleFieldsSet = new Set([
+        ...visibleMustDisplayedFields,
+        ...visibleNonMustDisplayedFields,
+    ]);
+
+    return fields.filter((field) => visibleFieldsSet.has(field));
+};
+
+export const calcTableHeightWithCounts = (
+    table?: DBTable,
+    fieldConnectionCounts?: Record<string, number>,
+    relatedFieldIds?: Set<string>,
+    forkRelationships = false
+): number => {
     if (!table) {
         return 300;
     }
 
-    const FIELD_HEIGHT = 32; // h-8 per field
-    const TABLE_FOOTER_HEIGHT = 32; // h-8 for show more button
-    const TABLE_HEADER_HEIGHT = 42;
-    // Calculate how many fields are visible
-    const fieldCount = table.fields.length;
-    let visibleFieldCount = fieldCount;
-
-    // If not expanded, use minimum of field count and TABLE_MINIMIZED_FIELDS
-    if (!table.expanded) {
-        visibleFieldCount = Math.min(fieldCount, TABLE_MINIMIZED_FIELDS);
-    }
-
-    // Calculate height based on visible fields
-    const fieldsHeight = visibleFieldCount * FIELD_HEIGHT;
+    const visibleFields = getVisibleTableFields(table, relatedFieldIds);
+    const fieldsHeight = forkRelationships
+        ? visibleFields.reduce(
+              (height, field) =>
+                  height +
+                  getTableFieldRowHeight(fieldConnectionCounts?.[field.id]),
+              0
+          )
+        : visibleFields.length * TABLE_FIELD_HEIGHT;
     const showMoreButtonHeight =
-        fieldCount > TABLE_MINIMIZED_FIELDS ? TABLE_FOOTER_HEIGHT : 0;
+        table.fields.length > TABLE_MINIMIZED_FIELDS ? TABLE_FOOTER_HEIGHT : 0;
 
     return TABLE_HEADER_HEIGHT + fieldsHeight + showMoreButtonHeight;
 };
 
+export const calcTableHeight = (
+    table?: DBTable,
+    relationships?: DBRelationship[],
+    forkRelationships = false
+): number => {
+    if (!table) {
+        return 300;
+    }
+
+    const fieldConnectionCounts: Record<string, number> = {};
+    const relatedFieldIds = new Set<string>();
+
+    relationships?.forEach((relationship) => {
+        relatedFieldIds.add(relationship.sourceFieldId);
+        relatedFieldIds.add(relationship.targetFieldId);
+
+        if (relationship.targetTableId === table.id) {
+            fieldConnectionCounts[relationship.targetFieldId] =
+                (fieldConnectionCounts[relationship.targetFieldId] ?? 0) + 1;
+        }
+
+        if (relationship.sourceTableId === table.id) {
+            fieldConnectionCounts[relationship.sourceFieldId] =
+                (fieldConnectionCounts[relationship.sourceFieldId] ?? 0) + 1;
+        }
+    });
+
+    return calcTableHeightWithCounts(
+        table,
+        fieldConnectionCounts,
+        relationships ? relatedFieldIds : undefined,
+        forkRelationships
+    );
+};
+
 export const getTableDimensions = (
-    table: DBTable
+    table: DBTable,
+    relationships?: DBRelationship[],
+    forkRelationships = false
 ): { width: number; height: number } => {
-    const height = calcTableHeight(table);
+    const height = calcTableHeight(table, relationships, forkRelationships);
     const width = table.width || MIN_TABLE_SIZE;
     return { width, height };
 };

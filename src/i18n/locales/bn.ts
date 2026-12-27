@@ -43,6 +43,7 @@ export const bn: LanguageTranslation = {
                 hide_dependencies: 'নির্ভরতাগুলি লুকান',
                 // TODO: Translate
                 show_minimap: 'Show Mini Map',
+                fork_relationship_edges: 'Fork Relationship Edges',
                 hide_minimap: 'Hide Mini Map',
             },
 

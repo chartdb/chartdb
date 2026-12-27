@@ -42,6 +42,7 @@ export const en = {
                 show_dependencies: 'Show Dependencies',
                 hide_dependencies: 'Hide Dependencies',
                 show_minimap: 'Show Mini Map',
+                fork_relationship_edges: 'Fork Relationship Edges',
                 hide_minimap: 'Hide Mini Map',
             },
             backup: {

@@ -43,6 +43,7 @@ export const vi: LanguageTranslation = {
                 hide_dependencies: 'Ẩn các phụ thuộc',
                 // TODO: Translate
                 show_minimap: 'Show Mini Map',
+                fork_relationship_edges: 'Fork Relationship Edges',
                 hide_minimap: 'Hide Mini Map',
             },
             backup: {

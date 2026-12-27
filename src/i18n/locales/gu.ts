@@ -43,6 +43,7 @@ export const gu: LanguageTranslation = {
                 hide_dependencies: 'નિર્ભરતાઓ છુપાવો',
                 // TODO: Translate
                 show_minimap: 'Show Mini Map',
+                fork_relationship_edges: 'Fork Relationship Edges',
                 hide_minimap: 'Hide Mini Map',
             },
 

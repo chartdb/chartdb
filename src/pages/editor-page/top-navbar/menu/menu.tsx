@@ -61,6 +61,8 @@ export const Menu: React.FC<MenuProps> = () => {
         showMiniMapOnCanvas,
         showDBViews,
         setShowDBViews,
+        forkRelationships,
+        setForkRelationships,
     } = useLocalConfig();
     const { t } = useTranslation();
     const { redo, undo, hasRedo, hasUndo } = useHistory();
@@ -397,6 +399,25 @@ export const Menu: React.FC<MenuProps> = () => {
                             ? t('menu.view.hide_minimap')
                             : t('menu.view.show_minimap')}
                     </MenubarItem>
+                    <MenubarSub>
+                        <MenubarSubTrigger>
+                            {t('menu.view.fork_relationship_edges')}
+                        </MenubarSubTrigger>
+                        <MenubarSubContent>
+                            <MenubarCheckboxItem
+                                checked={forkRelationships}
+                                onClick={() => setForkRelationships(true)}
+                            >
+                                {t('on')}
+                            </MenubarCheckboxItem>
+                            <MenubarCheckboxItem
+                                checked={!forkRelationships}
+                                onClick={() => setForkRelationships(false)}
+                            >
+                                {t('off')}
+                            </MenubarCheckboxItem>
+                        </MenubarSubContent>
+                    </MenubarSub>
                     <MenubarSeparator />
                     <MenubarSub>
                         <MenubarSubTrigger>

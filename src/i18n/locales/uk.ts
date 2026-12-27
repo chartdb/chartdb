@@ -42,6 +42,7 @@ export const uk: LanguageTranslation = {
                 show_dependencies: 'Показати залежності',
                 hide_dependencies: 'Приховати залежності',
                 show_minimap: 'Показати мінімапу',
+                fork_relationship_edges: 'Fork Relationship Edges',
                 hide_minimap: 'Приховати мінімапу',
             },
             backup: {
