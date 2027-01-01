@@ -4,6 +4,52 @@ import { DatabaseType } from '@/lib/domain/database-type';
 import type { Diagram } from '@/lib/domain/diagram';
 
 describe('DBML Export - Issue Fixes', () => {
+    it('should keep PostgreSQL varchar unbounded when no length is set', () => {
+        const mk = (id: string, len: string | null) => ({
+            id,
+            name: id,
+            type: { id: 'varchar', name: 'varchar' },
+            primaryKey: false,
+            nullable: true,
+            unique: false,
+            collation: null,
+            default: null,
+            characterMaximumLength: len,
+            createdAt: Date.now(),
+        });
+        const diagram: Diagram = {
+            id: 'd',
+            name: 'Test',
+            databaseType: DatabaseType.POSTGRESQL,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            tables: [
+                {
+                    id: 't',
+                    name: 'items',
+                    x: 0,
+                    y: 0,
+                    fields: [
+                        mk('blank', null),
+                        mk('short', '80'),
+                        mk('long', '500'),
+                    ],
+                    indexes: [],
+                    color: 'blue',
+                    isView: false,
+                    createdAt: Date.now(),
+                },
+            ],
+            relationships: [],
+        };
+
+        const { standardDbml } = generateDBMLFromDiagram(diagram);
+
+        expect(standardDbml).toMatch(/"blank" varchar(?!\()/);
+        expect(standardDbml).toContain('"short" varchar(80)');
+        expect(standardDbml).toContain('"long" varchar(500)');
+    });
+
     it('should merge field attributes into a single bracket instead of multiple', () => {
         const diagram: Diagram = {
             id: 'test-diagram',

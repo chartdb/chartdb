@@ -395,8 +395,11 @@ export const exportBaseSQL = ({
                 field.type.name.toLowerCase() !== 'decimal'
             ) {
                 sqlScript += `(${field.characterMaximumLength})`;
-            } else if (field.type.name.toLowerCase().includes('varchar')) {
-                // Keep varchar sizing, but don't apply to TEXT (previously enum)
+            } else if (
+                field.type.name.toLowerCase().includes('varchar') &&
+                targetDatabaseType !== DatabaseType.POSTGRESQL
+            ) {
+                // PostgreSQL allows unbounded varchar, so only other dialects need a default length
                 sqlScript += `(500)`;
             } else if (
                 typeName.toLowerCase() === 'char' &&
