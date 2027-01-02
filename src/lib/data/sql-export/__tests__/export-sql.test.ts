@@ -586,4 +586,77 @@ ALTER TABLE "public"."user_profiles" ADD CONSTRAINT "fk_user_profiles_user_id_us
             );
         });
     });
+
+    describe('MySQL Custom Index Names', () => {
+        it('uses custom index.name when provided in MySQL export', () => {
+            const emailFieldId = testId();
+            const diagram = createDiagram({
+                id: testId(),
+                name: 'MySQL Custom Index Test',
+                databaseType: DatabaseType.MYSQL,
+                tables: [
+                    createTable({
+                        id: testId(),
+                        name: 'users',
+                        fields: [
+                            createField({
+                                id: emailFieldId,
+                                name: 'email',
+                                type: { id: 'varchar', name: 'varchar' },
+                                nullable: false,
+                            }),
+                        ],
+                        indexes: [
+                            {
+                                id: testId(),
+                                name: 'custom_email_idx',
+                                fieldIds: [emailFieldId],
+                                unique: true,
+                                createdAt: testTime,
+                            },
+                        ],
+                    }),
+                ],
+            });
+
+            const sql = exportMySQL({ diagram });
+            expect(sql).toContain('CREATE UNIQUE INDEX `custom_email_idx` ON `users` (`email`);');
+            expect(sql).not.toContain('idx_users_email_unique');
+        });
+
+        it('falls back to generated index name when index.name is empty in MySQL export', () => {
+            const emailFieldId = testId();
+            const diagram = createDiagram({
+                id: testId(),
+                name: 'MySQL Fallback Index Test',
+                databaseType: DatabaseType.MYSQL,
+                tables: [
+                    createTable({
+                        id: testId(),
+                        name: 'users',
+                        fields: [
+                            createField({
+                                id: emailFieldId,
+                                name: 'email',
+                                type: { id: 'varchar', name: 'varchar' },
+                                nullable: false,
+                            }),
+                        ],
+                        indexes: [
+                            {
+                                id: testId(),
+                                name: '   ',
+                                fieldIds: [emailFieldId],
+                                unique: false,
+                                createdAt: testTime,
+                            },
+                        ],
+                    }),
+                ],
+            });
+
+            const sql = exportMySQL({ diagram });
+            expect(sql).toContain('CREATE INDEX `idx_users_email` ON `users` (`email`);');
+        });
+    });
 });

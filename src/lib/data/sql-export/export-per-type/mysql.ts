@@ -373,7 +373,10 @@ export function exportMySQL({
                                 const uniqueIndicator = index.unique
                                     ? '_unique'
                                     : '';
-                                const indexName = `\`idx_${table.name}_${fieldNamesForIndex}${uniqueIndicator}\``;
+                                const rawIndexName =
+                                    index.name?.trim() ||
+                                    `idx_${table.name}_${fieldNamesForIndex}${uniqueIndicator}`;
+                                const indexName = `\`${rawIndexName.replace(/`/g, '``')}\``;
 
                                 // Get the properly quoted field names
                                 const indexFieldNames = indexFields
